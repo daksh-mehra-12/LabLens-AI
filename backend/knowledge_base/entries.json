@@ -1,0 +1,578 @@
+[
+  {
+    "canonical_code": "CBC_HEMOGLOBIN",
+    "test_name": "Hemoglobin",
+    "verified_aliases": ["Hb", "Hgb", "Haemoglobin", "Total Hemoglobin", "HB (Hemoglobin)"],
+    "standard_unit": "g/dL",
+    "definition": "Hemoglobin is an iron-rich protein inside red blood cells that carries oxygen from the lungs to tissues throughout the body and transports carbon dioxide back to the lungs.",
+    "test_purpose": "Used as part of a Complete Blood Count (CBC) to assess oxygen-carrying capacity, screen for anemia or erythrocytosis, and monitor nutritional or hematologic status.",
+    "what_it_measures": "The concentration of hemoglobin protein in a given volume of whole blood.",
+    "clinical_significance_high": "Elevated hemoglobin can occur with chronic low blood oxygen (such as high altitude or smoking), dehydration, or marrow conditions. It is not an automatic diagnosis of disease.",
+    "clinical_significance_low": "Low hemoglobin indicates reduced oxygen-carrying capacity, commonly seen in iron or vitamin deficiencies, chronic inflammatory conditions, or blood loss. It warrants clinician evaluation.",
+    "dietary_lifestyle_factors": "Hydration status directly affects blood volume and measured concentration. High-altitude residence naturally increases baseline hemoglobin.",
+    "doctor_questions_bank": [
+      "What could be contributing to this hemoglobin level given my recent symptoms and diet?",
+      "Does this result suggest we should check iron, ferritin, or vitamin B12 levels?",
+      "Could dehydration or recent fluid intake have influenced this reading?",
+      "Do you recommend repeating this test or doing a complete blood count review?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_HEMOGLOBIN",
+        "name": "Hemoglobin Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/hemoglobin-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient educational guide on hemoglobin indications, procedure, and interpretation."
+      },
+      {
+        "source_id": "ICMR_ANEMIA_GUIDELINES",
+        "name": "ICMR Clinical Guidelines on Anemia Detection",
+        "organization": "Indian Council of Medical Research (ICMR)",
+        "url": "https://main.icmr.nic.in/",
+        "trust_tier": "National Clinical Guideline",
+        "description": "Evidence-based thresholds and nutritional recommendations for anemia in Indian populations."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "CBC_PLATELETS",
+    "test_name": "Platelet Count",
+    "verified_aliases": ["Platelets", "PLT", "Thrombocyte Count", "Total Platelets"],
+    "standard_unit": "10^3/uL",
+    "definition": "Platelets (thrombocytes) are small, disk-shaped cell fragments produced in bone marrow that play a vital role in blood clotting and wound repair.",
+    "test_purpose": "Evaluates bleeding risk, bone marrow platelet production, and clotting competence during routine screening or before surgical procedures.",
+    "what_it_measures": "The total number of circulating platelets in a microliter of blood.",
+    "clinical_significance_high": "Elevated platelet counts (thrombocytosis) can be a reactive response to recent infection, acute inflammation, iron deficiency, or marrow disorders.",
+    "clinical_significance_low": "Decreased platelet counts (thrombocytopenia) may increase bruising or bleeding tendencies, seen in viral infections, immune clearance, or certain medications.",
+    "dietary_lifestyle_factors": "Platelet clumping in collection tubes (pseudothrombocytopenia) can cause artificially low laboratory readings.",
+    "doctor_questions_bank": [
+      "Could recent viral illness, fever, or medication have temporarily affected my platelet count?",
+      "Are there signs of clotting or unusual bruising I should watch for?",
+      "Would you advise a peripheral blood smear to rule out platelet clumping?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_PLATELET",
+        "name": "Platelet Tests",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/platelet-tests/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Overview of platelet counts and clotting diagnostic principles."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "CBC_WBC",
+    "test_name": "Total WBC Count",
+    "verified_aliases": ["WBC", "White Blood Cell Count", "Total Leukocyte Count", "TLC", "Leukocytes"],
+    "standard_unit": "10^3/uL",
+    "definition": "White blood cells (leukocytes) are key cells of the immune system that help protect the body against infections and foreign substances.",
+    "test_purpose": "Screens for immune responses, infections, inflammation, and hematologic conditions as part of a Complete Blood Count.",
+    "what_it_measures": "The total concentration of white blood cells per volume of whole blood.",
+    "clinical_significance_high": "Higher counts (leukocytosis) often reflect an active immune response to infection, physical stress, inflammation, or corticosteroid medications.",
+    "clinical_significance_low": "Lower counts (leukopenia) can occur following viral illnesses, nutritional deficiencies, or bone marrow suppression.",
+    "dietary_lifestyle_factors": "Intense exercise, acute emotional stress, or recent meals can cause temporary physiologic elevations in WBC count.",
+    "doctor_questions_bank": [
+      "How does my differential WBC count (neutrophils, lymphocytes) help interpret this total count?",
+      "Could a recent mild viral infection or physical stress explain this level?",
+      "Should we repeat the CBC after a few weeks?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_WBC",
+        "name": "White Blood Count (WBC)",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/white-blood-count-wbc/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Clinical overview of leukocyte counts and immune response markers."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "CBC_RBC",
+    "test_name": "Red Blood Cell Count",
+    "verified_aliases": ["RBC", "RBC Count", "Total RBC", "Erythrocyte Count"],
+    "standard_unit": "million/uL",
+    "definition": "Red blood cells (erythrocytes) are the most common type of blood cell and serve as the body's primary means of delivering oxygen to body tissues.",
+    "test_purpose": "Evaluated alongside hemoglobin and hematocrit to assess red cell production, hydration status, and oxygen transport.",
+    "what_it_measures": "The number of red blood cells in a given volume of whole blood.",
+    "clinical_significance_high": "Higher counts can occur with dehydration, high altitude adaptation, or increased red cell production.",
+    "clinical_significance_low": "Lower counts may be seen with nutritional deficiencies (iron, B12, folate), blood loss, or chronic conditions.",
+    "dietary_lifestyle_factors": "Adequate hydration, dietary iron, vitamin B12, and folate support healthy red blood cell synthesis.",
+    "doctor_questions_bank": [
+      "How does my RBC count correlate with my hemoglobin and MCV values?",
+      "Are any nutritional studies needed to evaluate red blood cell production?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_RBC",
+        "name": "Red Blood Cell (RBC) Count",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/red-blood-cell-rbc-count/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide on erythrocyte counts and CBC interpretation."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "METABOLIC_FASTING_GLUCOSE",
+    "test_name": "Fasting Blood Glucose",
+    "verified_aliases": ["Fasting Blood Sugar", "FBS", "Glucose Fasting", "Blood Sugar Fasting", "Plasma Glucose Fasting"],
+    "standard_unit": "mg/dL",
+    "definition": "Fasting blood glucose measures the concentration of sugar (glucose) circulating in the bloodstream after an overnight fast (typically 8 to 12 hours).",
+    "test_purpose": "Screens for prediabetes, diabetes mellitus, or hypoglycemia, and monitors blood sugar regulation.",
+    "what_it_measures": "Serum or plasma glucose concentration in a fasted metabolic state.",
+    "clinical_significance_high": "Higher-than-reference levels can indicate impaired fasting glucose or insulin resistance. Acute stress or illness can also elevate glucose transiently.",
+    "clinical_significance_low": "Low glucose levels (hypoglycemia) can occur with prolonged fasting, vigorous exercise, or certain medications, potentially causing dizziness or sweating.",
+    "dietary_lifestyle_factors": "Strict adherence to fasting (water only) is necessary for an accurate measurement. Morning stress or poor sleep can cause minor elevations.",
+    "doctor_questions_bank": [
+      "Does this result warrant an HbA1c test to see my average blood sugar over the past 3 months?",
+      "How strictly does fasting duration affect this specific result?",
+      "Are there dietary adjustments or physical activity steps we should discuss?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_GLUCOSE",
+        "name": "Blood Glucose Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/blood-glucose-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guidelines for blood sugar testing and preparation."
+      },
+      {
+        "source_id": "WHO_DIABETES_BENCHMARK",
+        "name": "Diagnostic Criteria for Diabetes and Intermediate Hyperglycemia",
+        "organization": "World Health Organization (WHO)",
+        "url": "https://www.who.int/india/health-topics",
+        "trust_tier": "Global Public Health Standard",
+        "description": "WHO global diagnostic thresholds for fasting blood glucose."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "DIABETES_HBA1C",
+    "test_name": "HbA1c (Glycated Hemoglobin)",
+    "verified_aliases": ["HbA1c", "Glycated Hemoglobin", "Glycosylated Hemoglobin", "A1C", "HBA1C"],
+    "standard_unit": "%",
+    "definition": "HbA1c measures the percentage of hemoglobin proteins in red blood cells that have glucose attached to them, reflecting average blood glucose over the preceding 8 to 12 weeks.",
+    "test_purpose": "Evaluates long-term glycemic control without being affected by short-term daily dietary fluctuations.",
+    "what_it_measures": "The percentage of glycated hemoglobin A1c relative to total hemoglobin.",
+    "clinical_significance_high": "Elevated HbA1c reflects higher average blood glucose levels over the past 2 to 3 months and warrants clinical discussion.",
+    "clinical_significance_low": "Lower values may occur with shortened red blood cell lifespan, recent blood loss, or intensive glucose lowering.",
+    "dietary_lifestyle_factors": "Iron deficiency anemia or hemoglobin variants can independently alter HbA1c readings regardless of blood sugar.",
+    "doctor_questions_bank": [
+      "How does my HbA1c compare with my fasting blood glucose reading?",
+      "Could my hemoglobin or iron levels influence the accuracy of this HbA1c result?",
+      "What target range is appropriate for my personal health profile?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_HBA1C",
+        "name": "Hemoglobin A1C (HbA1c) Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/hemoglobin-a1c-hba1c-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Comprehensive patient guide to HbA1c testing and long-term blood glucose monitoring."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LIPID_TOTAL_CHOLESTEROL",
+    "test_name": "Total Cholesterol",
+    "verified_aliases": ["Cholesterol Total", "Serum Cholesterol", "Cholesterol"],
+    "standard_unit": "mg/dL",
+    "definition": "Total cholesterol measures the combined sum of all circulating cholesterol fractions, including low-density lipoproteins (LDL), high-density lipoproteins (HDL), and very low-density lipoproteins (VLDL).",
+    "test_purpose": "Helps assess cardiovascular risk and informs lipid management alongside blood pressure and lifestyle factors.",
+    "what_it_measures": "Total concentration of cholesterol sterols in blood serum or plasma.",
+    "clinical_significance_high": "Elevated cholesterol levels are associated with increased long-term risk of plaque buildup in blood vessels. It must be interpreted in conjunction with HDL, LDL, and personal risk profile.",
+    "clinical_significance_low": "Very low total cholesterol is uncommon and can be seen in malabsorption, hyperthyroidism, or severe liver dysfunction.",
+    "dietary_lifestyle_factors": "Dietary saturated fat, exercise habits, genetics, and age play substantial roles in circulating cholesterol levels.",
+    "doctor_questions_bank": [
+      "How do my HDL and LDL breakdown ratios look compared to total cholesterol?",
+      "Given my age and family history, how should we interpret this cardiovascular risk profile?",
+      "What lifestyle or nutritional changes would be most effective as a first step?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_CHOLESTEROL",
+        "name": "Cholesterol Levels",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/cholesterol-levels/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide explaining lipid fractions, total cholesterol, and cardiovascular health."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LIPID_TRIGLYCERIDES",
+    "test_name": "Triglycerides",
+    "verified_aliases": ["Serum Triglycerides", "TG", "Triglyceride"],
+    "standard_unit": "mg/dL",
+    "definition": "Triglycerides are the most common type of fat in the body, storing unused calories from food to provide energy between meals.",
+    "test_purpose": "Part of a lipid panel used to evaluate metabolic and cardiovascular health.",
+    "what_it_measures": "Concentration of triglyceride lipids circulating in serum.",
+    "clinical_significance_high": "Elevated triglycerides can be associated with high-carbohydrate diets, non-fasting sample collection, alcohol intake, or metabolic syndrome.",
+    "clinical_significance_low": "Low levels may occur with low-fat diets, malabsorption, or hyperthyroidism.",
+    "dietary_lifestyle_factors": "Triglycerides are highly sensitive to recent meals; a 10–12 hour fast is typically required for baseline comparison.",
+    "doctor_questions_bank": [
+      "How much could my meal timing or fasting duration have affected this triglyceride value?",
+      "What dietary changes (such as reducing refined sugars) help manage triglycerides?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_TRIGLYCERIDES",
+        "name": "Triglycerides Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/triglycerides-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Educational guide on triglycerides and fasting lipid panels."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LIPID_HDL",
+    "test_name": "HDL Cholesterol",
+    "verified_aliases": ["HDL", "HDL-C", "High Density Lipoprotein"],
+    "standard_unit": "mg/dL",
+    "definition": "High-density lipoprotein (HDL) cholesterol helps absorb excess cholesterol in the blood and carry it back to the liver for removal.",
+    "test_purpose": "Assesses protective lipoprotein fraction within a complete lipid profile.",
+    "what_it_measures": "Concentration of high-density lipoprotein cholesterol in blood serum.",
+    "clinical_significance_high": "Higher HDL levels are generally considered favorable for cardiovascular health.",
+    "clinical_significance_low": "Lower HDL levels may be associated with sedentary lifestyle, smoking, or insulin resistance.",
+    "dietary_lifestyle_factors": "Regular aerobic exercise and healthy unsaturated fats can support healthy HDL levels.",
+    "doctor_questions_bank": [
+      "How does my HDL level balance my LDL and total cholesterol readings?",
+      "What physical activities are best suited for improving my lipid profile?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_CHOLESTEROL",
+        "name": "Cholesterol Levels",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/cholesterol-levels/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide explaining HDL, LDL, and total cholesterol."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LIPID_LDL",
+    "test_name": "LDL Cholesterol",
+    "verified_aliases": ["LDL", "LDL-C", "Low Density Lipoprotein", "Direct LDL"],
+    "standard_unit": "mg/dL",
+    "definition": "Low-density lipoprotein (LDL) carries cholesterol particles throughout the body and is a primary lipid marker evaluated in cardiovascular assessments.",
+    "test_purpose": "Monitors atherogenic lipoprotein concentration to guide lifestyle and preventive care discussions.",
+    "what_it_measures": "Concentration of low-density lipoprotein cholesterol in blood.",
+    "clinical_significance_high": "Elevated LDL is evaluated alongside overall cardiovascular factors such as blood pressure, age, and smoking status.",
+    "clinical_significance_low": "Low LDL levels are generally expected in low-fat diets or lipid-lowering therapy.",
+    "dietary_lifestyle_factors": "Soluble fiber intake and reducing trans/saturated fats can help lower LDL cholesterol.",
+    "doctor_questions_bank": [
+      "What is my personal target LDL range based on my overall health history?",
+      "Was this LDL calculated or measured directly, and does that affect interpretation?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_CHOLESTEROL",
+        "name": "Cholesterol Levels",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/cholesterol-levels/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide explaining HDL, LDL, and total cholesterol."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "KIDNEY_CREATININE",
+    "test_name": "Serum Creatinine",
+    "verified_aliases": ["Creatinine", "S. Creatinine", "Blood Creatinine", "Creatinine, Serum"],
+    "standard_unit": "mg/dL",
+    "definition": "Creatinine is a normal chemical waste product produced by muscle metabolism that healthy kidneys filter out of the blood and excrete into urine.",
+    "test_purpose": "Primary marker used to evaluate kidney filtration function and calculate estimated Glomerular Filtration Rate (eGFR).",
+    "what_it_measures": "The level of creatinine circulating in the blood prior to renal filtration.",
+    "clinical_significance_high": "Elevated serum creatinine suggests that kidneys may not be filtering waste at full efficiency. It can also be caused by severe dehydration or high protein/creatine intake.",
+    "clinical_significance_low": "Low creatinine levels can occur with reduced muscle mass, advanced age, or malnutrition.",
+    "dietary_lifestyle_factors": "Strenuous weight lifting, high meat consumption, or creatine supplements can elevate serum levels without indicating kidney disease.",
+    "doctor_questions_bank": [
+      "What was my calculated estimated Glomerular Filtration Rate (eGFR) along with this creatinine?",
+      "Could hydration level or recent intense workout have influenced this reading?",
+      "Do you recommend checking a routine urine test for protein/microalbumin?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_CREATININE",
+        "name": "Creatinine Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/creatinine-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient-facing explanation of creatinine tests, renal function, and eGFR."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "KIDNEY_UREA",
+    "test_name": "Blood Urea",
+    "verified_aliases": ["Urea", "Blood Urea Nitrogen", "BUN", "Serum Urea"],
+    "standard_unit": "mg/dL",
+    "definition": "Urea is a nitrogen-containing waste product formed in the liver when the body breaks down dietary and tissue proteins, and is filtered by the kidneys.",
+    "test_purpose": "Evaluated alongside serum creatinine in a Kidney Function Test (KFT) to assess hydration status, protein metabolism, and renal filtration.",
+    "what_it_measures": "Concentration of urea or urea nitrogen circulating in blood.",
+    "clinical_significance_high": "Elevated urea often reflects mild dehydration, high-protein diet, or reduced kidney clearance.",
+    "clinical_significance_low": "Lower urea can be seen with low-protein diets, overhydration, or pregnancy.",
+    "dietary_lifestyle_factors": "Fluid intake and dietary protein directly influence blood urea levels.",
+    "doctor_questions_bank": [
+      "How does my urea-to-creatinine ratio look, and could dehydration explain this reading?",
+      "Does my current dietary protein intake affect this result?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_BUN",
+        "name": "BUN (Blood Urea Nitrogen)",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/bun-blood-urea-nitrogen/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Guide on blood urea nitrogen and kidney function panels."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "KIDNEY_URIC_ACID",
+    "test_name": "Uric Acid",
+    "verified_aliases": ["Serum Uric Acid", "Urate", "Uric Acid, Serum"],
+    "standard_unit": "mg/dL",
+    "definition": "Uric acid is a natural chemical created when the body breaks down substances called purines, which are found in body cells and certain foods.",
+    "test_purpose": "Evaluates purine metabolism and renal clearance as part of a metabolic or kidney panel.",
+    "what_it_measures": "Concentration of dissolved uric acid in blood serum.",
+    "clinical_significance_high": "Higher uric acid (hyperuricemia) can occur with purine-rich diets, dehydration, or reduced renal excretion; many people with mildly elevated uric acid have no symptoms.",
+    "clinical_significance_low": "Low uric acid is uncommon and rarely causes symptoms.",
+    "dietary_lifestyle_factors": "Red meat, seafood, sugary beverages, alcohol, and dehydration can raise uric acid levels.",
+    "doctor_questions_bank": [
+      "Since I do or do not have joint pain, how should we interpret this uric acid level?",
+      "What hydration or dietary adjustments are helpful for keeping uric acid in range?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_URIC_ACID",
+        "name": "Uric Acid Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/uric-acid-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide on serum uric acid testing and purine metabolism."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LFT_ALT",
+    "test_name": "SGPT (ALT)",
+    "verified_aliases": ["ALT", "SGPT", "Alanine Aminotransferase", "Alanine Transaminase", "ALT (SGPT)"],
+    "standard_unit": "U/L",
+    "definition": "Alanine aminotransferase (ALT / SGPT) is an enzyme found primarily in liver cells that helps convert proteins into energy.",
+    "test_purpose": "Included in a Liver Function Test (LFT) to check for liver cell stress or inflammation.",
+    "what_it_measures": "Activity level of the ALT enzyme released into the bloodstream.",
+    "clinical_significance_high": "Higher ALT levels can occur with fatty liver changes, medications, recent strenuous exercise, or viral infections.",
+    "clinical_significance_low": "Low or normal ALT is typical when liver cells are not experiencing acute stress.",
+    "dietary_lifestyle_factors": "Heavy workouts, certain over-the-counter pain relievers, supplements, or alcohol can transiently raise ALT.",
+    "doctor_questions_bank": [
+      "How does my ALT (SGPT) compare alongside AST (SGOT), alkaline phosphatase, and bilirubin?",
+      "Could any recent medications, supplements, or exercise have caused a temporary rise?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_ALT",
+        "name": "ALT Blood Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/alt-blood-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Overview of Alanine Transaminase (ALT/SGPT) in liver function panels."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LFT_AST",
+    "test_name": "SGOT (AST)",
+    "verified_aliases": ["AST", "SGOT", "Aspartate Aminotransferase", "Aspartate Transaminase", "AST (SGOT)"],
+    "standard_unit": "U/L",
+    "definition": "Aspartate aminotransferase (AST / SGOT) is an enzyme found in the liver, heart, and muscles that assists in amino acid metabolism.",
+    "test_purpose": "Evaluated together with ALT and bilirubin in a Liver Function Test (LFT).",
+    "what_it_measures": "Concentration of AST enzyme activity in serum.",
+    "clinical_significance_high": "Elevations can reflect liver cell stress or skeletal muscle exertion after heavy physical activity.",
+    "clinical_significance_low": "Lower values are generally considered normal.",
+    "dietary_lifestyle_factors": "Intense gym workouts or muscle strain can elevate AST independently of liver health.",
+    "doctor_questions_bank": [
+      "What does the ratio between my AST (SGOT) and ALT (SGPT) suggest in my context?",
+      "Could recent muscle soreness or exercise have contributed to this value?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_AST",
+        "name": "AST Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/ast-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Educational guide on Aspartate Aminotransferase (AST/SGOT)."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "LFT_BILIRUBIN_TOTAL",
+    "test_name": "Total Bilirubin",
+    "verified_aliases": ["Bilirubin Total", "Serum Bilirubin", "Bilirubin, Total"],
+    "standard_unit": "mg/dL",
+    "definition": "Bilirubin is a yellowish pigment made during the normal breakdown of red blood cells and processed by the liver for excretion.",
+    "test_purpose": "Evaluates liver clearance and bile pathways as part of a Liver Function Test (LFT).",
+    "what_it_measures": "Combined direct (conjugated) and indirect (unconjugated) bilirubin in blood.",
+    "clinical_significance_high": "Mild isolated elevations can occur with prolonged fasting (Gilbert's trait), dehydration, or altered liver clearance.",
+    "clinical_significance_low": "Low bilirubin levels are generally not a clinical concern.",
+    "dietary_lifestyle_factors": "Extended fasting or dehydration can cause a harmless temporary rise in indirect bilirubin.",
+    "doctor_questions_bank": [
+      "How do my direct and indirect bilirubin fractions compare, and are my liver enzymes normal?",
+      "Could overnight fasting have mildly elevated my total bilirubin?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_BILIRUBIN",
+        "name": "Bilirubin Blood Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/bilirubin-blood-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide on bilirubin metabolism and liver panel interpretation."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "THYROID_TSH",
+    "test_name": "Thyroid Stimulating Hormone (TSH)",
+    "verified_aliases": ["TSH", "Serum TSH", "Ultrasensitive TSH", "TSH (3rd Generation)"],
+    "standard_unit": "uIU/mL",
+    "definition": "TSH is a hormone released by the pituitary gland in the brain that signals the thyroid gland in the neck to produce thyroid hormones (T3 and T4).",
+    "test_purpose": "The primary sensitive screening test for thyroid disorders, including hypothyroidism (underactive) and hyperthyroidism (overactive).",
+    "what_it_measures": "Pituitary signaling hormone concentration regulating thyroid gland output.",
+    "clinical_significance_high": "A high TSH suggests the pituitary is sending extra signals because thyroid hormone output is low (hypothyroidism) or due to recovery from illness.",
+    "clinical_significance_low": "A low TSH suggests the thyroid may be overactive (hyperthyroidism) or suppressed by thyroid medication or pituitary issues.",
+    "dietary_lifestyle_factors": "Biotin (vitamin B7) supplements can cause inaccurate TSH readings in common laboratory assays and should typically be paused before testing with clinician advice.",
+    "doctor_questions_bank": [
+      "Would it be helpful to test Free T4 and Free T3 alongside this TSH level?",
+      "Could any supplements I take (like Biotin/multivitamins) have interfered with the assay?",
+      "Are my reported symptoms (energy levels, weight, temperature sensitivity) consistent with this reading?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_TSH",
+        "name": "TSH (Thyroid Stimulating Hormone) Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/tsh-thyroid-stimulating-hormone-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Explains pituitary-thyroid feedback loops, normal ranges, and follow-up tests."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "VITAMIN_D",
+    "test_name": "Vitamin D (25-OH)",
+    "verified_aliases": ["Vitamin D", "25-Hydroxy Vitamin D", "25(OH) Vitamin D", "Vitamin D Total", "Cholecalciferol"],
+    "standard_unit": "ng/mL",
+    "definition": "25-hydroxyvitamin D is the major circulating form of vitamin D in the body, essential for calcium absorption, bone mineralization, and immune function.",
+    "test_purpose": "Screens for vitamin D insufficiency or deficiency and monitors supplementation response.",
+    "what_it_measures": "Total 25-hydroxyvitamin D (D2 and D3) concentration in blood serum.",
+    "clinical_significance_high": "Very high levels typically result from excessive high-dose supplementation.",
+    "clinical_significance_low": "Lower levels are common in individuals with limited sunlight exposure or low dietary intake.",
+    "dietary_lifestyle_factors": "Morning sunlight exposure, fortified foods, and clinician-guided supplementation influence vitamin D status.",
+    "doctor_questions_bank": [
+      "Based on this 25-OH Vitamin D level, do I need maintenance supplementation or dietary changes?",
+      "Should we also check serum calcium or parathyroid levels?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_VITD",
+        "name": "Vitamin D Test",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/vitamin-d-test/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient guide on 25-hydroxyvitamin D testing and bone health."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  },
+  {
+    "canonical_code": "VITAMIN_B12",
+    "test_name": "Vitamin B12",
+    "verified_aliases": ["Serum Vitamin B12", "Cobalamin", "Vit B12", "Vitamin B-12"],
+    "standard_unit": "pg/mL",
+    "definition": "Vitamin B12 (cobalamin) is an essential water-soluble vitamin required for red blood cell formation, nerve function, and DNA synthesis.",
+    "test_purpose": "Evaluates nutritional status, fatigue, neuropathy symptoms, or macrocytic changes on a CBC.",
+    "what_it_measures": "Concentration of vitamin B12 circulating in blood serum.",
+    "clinical_significance_high": "Elevated levels often reflect recent B-complex supplementation.",
+    "clinical_significance_low": "Lower levels are common in vegetarian/vegan diets, malabsorption, or long-term use of certain acid-reducing or diabetes medications.",
+    "dietary_lifestyle_factors": "Found primarily in animal-derived foods, dairy, and fortified nutritional products.",
+    "doctor_questions_bank": [
+      "Given my dietary pattern and this Vitamin B12 reading, what nutritional steps do you advise?",
+      "Could any of my regular medications affect Vitamin B12 absorption?"
+    ],
+    "sources": [
+      {
+        "source_id": "MEDLINEPLUS_VITB12",
+        "name": "Vitamin B Tests",
+        "organization": "National Library of Medicine (MedlinePlus)",
+        "url": "https://medlineplus.gov/lab-tests/vitamin-b-tests/",
+        "trust_tier": "Primary Patient-Friendly",
+        "description": "Patient educational overview of Vitamin B12 and folate testing."
+      }
+    ],
+    "review_status": "Approved",
+    "last_reviewed": "2026-03-01",
+    "version": "1.1.0"
+  }
+]

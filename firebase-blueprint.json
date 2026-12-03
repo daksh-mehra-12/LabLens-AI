@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private patient account profile and display preferences synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the patient."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the LabLens workspace."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "hi", "hinglish"],
+          "description": "Preferred explanation language for Ask LabLens."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile document was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "BaselineAlertAck": {
+      "title": "BaselineAlertAck",
+      "description": "Patient-owned longitudinal baseline deviation alert state and acknowledgement record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "markerCode": {
+          "type": "string",
+          "description": "Canonical laboratory biomarker code."
+        },
+        "markerName": {
+          "type": "string",
+          "description": "Display name of the biomarker."
+        },
+        "reportId": {
+          "type": "string",
+          "description": "Identifier of the newest report that triggered the baseline deviation alert."
+        },
+        "latestValue": {
+          "type": "number",
+          "description": "Latest extracted numeric biomarker value."
+        },
+        "baselineValue": {
+          "type": "number",
+          "description": "Computed longitudinal baseline value from earlier reports."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit printed on the report."
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["above", "below"],
+          "description": "Direction in which the value breached normal range."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "acknowledged"],
+          "description": "Lifecycle state of the alert notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the alert record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the alert record was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "markerCode",
+        "markerName",
+        "reportId",
+        "latestValue",
+        "baselineValue",
+        "unit",
+        "direction",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedComparison": {
+      "title": "SavedComparison",
+      "description": "Saved split-screen side-by-side archive comparison bookmark owned by the patient.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "reportIdA": {
+          "type": "string",
+          "description": "Identifier of the baseline report (Left pane)."
+        },
+        "reportIdB": {
+          "type": "string",
+          "description": "Identifier of the comparison report (Right pane)."
+        },
+        "label": {
+          "type": "string",
+          "description": "User-facing label for the saved report comparison pair."
+        },
+        "reportDateA": {
+          "type": "string",
+          "description": "Report date string for Report A."
+        },
+        "reportDateB": {
+          "type": "string",
+          "description": "Report date string for Report B."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional patient notes for doctor follow-up."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comparison bookmark was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comparison bookmark was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "reportIdA",
+        "reportIdB",
+        "label",
+        "reportDateA",
+        "reportDateB",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Strictly owner-only private user profile document."
+    },
+    "/baselineAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/BaselineAlertAck" },
+      "description": "Owner-scoped longitudinal baseline deviation alerts and acknowledgements."
+    },
+    "/savedComparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/SavedComparison" },
+      "description": "Owner-scoped saved split-screen laboratory report comparisons."
+    }
+  }
+}

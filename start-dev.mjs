@@ -1,0 +1,358 @@
+import { spawn, execSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const isWin = process.platform === 'win32';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const backendDir = path.join(__dirname, 'backend');
+const frontendDir = path.join(__dirname, 'frontend');
+const geminiServerPath = path.join(__dirname, 'server', 'geminiServer.mjs');
+const viteBin = path.join(frontendDir, 'node_modules', 'vite', 'bin', 'vite.js');
+const venvDir = path.join(backendDir, '.venv');
+const venvPython = isWin
+  ? path.join(venvDir, 'Scripts', 'python.exe')
+  : path.join(venvDir, 'bin', 'python');
+const venvPip = isWin
+  ? path.join(venvDir, 'Scripts', 'pip.exe')
+  : path.join(venvDir, 'bin', 'pip');
+
+let backendProc = null;
+let geminiProc = null;
+let frontendProc = null;
+let npmInstallProc = null;
+let pyBootstrapProc = null;
+let bootstrapServer = null;
+let isShuttingDown = false;
+let backendRestartAttempts = 0;
+
+function runAsync(command, args, options = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: 'inherit',
+      ...options,
+    });
+    if (options.onSpawn) options.onSpawn(child);
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${code}`));
+    });
+  });
+}
+
+function checkPythonDeps(pythonBin) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      pythonBin,
+      ['-c', 'import uvicorn, fastapi, sqlalchemy, reportlab, pypdf, PIL, multipart'],
+      { stdio: 'ignore' }
+    );
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      resolve(false);
+    }, 5000);
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
+}
+
+function isBackendHealthy() {
+  return new Promise((resolve) => {
+    const req = http.get('http://127.0.0.1:8001/health', { timeout: 1500 }, (res) => {
+      res.resume();
+      resolve(res.statusCode === 200);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.end();
+  });
+}
+
+function freePort8001() {
+  if (isWin) return;
+  try {
+    execSync("pkill -9 -f 'uvicorn app.main:app' 2>/dev/null || true", { stdio: 'ignore' });
+  } catch {
+    // ignore
+  }
+}
+
+function freePort3000Vite() {
+  if (isWin) return;
+  try {
+    execSync("pkill -9 -f 'vite/bin/vite.js' 2>/dev/null || true", { stdio: 'ignore' });
+  } catch {
+    // ignore
+  }
+}
+
+function startBootstrapHttpServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      if (req.url && req.url.startsWith('/api')) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'starting', message: 'LabLens services are initializing...' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="refresh" content="3" />
+  <title>LabLens AI — Starting</title>
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      background:#020914; color:#e2f8ff; font-family:system-ui,-apple-system,sans-serif; }
+    .box { text-align:center; padding:32px; border-radius:16px; border:1px solid rgba(0,229,255,0.22);
+      background:rgba(4,17,30,0.88); max-width:380px; }
+    h1 { margin:0 0 8px; font-size:20px; letter-spacing:-0.02em; }
+    p { margin:0; font-size:13px; color:#94c5d4; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>LabLens AI</h1>
+    <p>Preparing workspace dependencies. This page will load automatically in a few seconds...</p>
+  </div>
+</body>
+</html>`);
+    });
+    server.on('error', (err) => {
+      console.warn('[LabLens] Bootstrap HTTP server notice:', err?.message || err);
+      resolve(null);
+    });
+    server.listen(3000, '0.0.0.0', () => {
+      console.log('[LabLens] Listening on 0.0.0.0:3000 while frontend packages finish installing...');
+      bootstrapServer = server;
+      resolve(server);
+    });
+  });
+}
+
+function closeBootstrapHttpServer() {
+  return new Promise((resolve) => {
+    if (!bootstrapServer) {
+      resolve();
+      return;
+    }
+    const srv = bootstrapServer;
+    bootstrapServer = null;
+    srv.close(() => resolve());
+  });
+}
+
+function spawnVite() {
+  if (isShuttingDown) return;
+  freePort3000Vite();
+  console.log('[LabLens] Starting Vite React Frontend on 0.0.0.0:3000...');
+  frontendProc = spawn(
+    process.execPath,
+    [viteBin, '--host', '0.0.0.0', '--port', '3000'],
+    {
+      cwd: frontendDir,
+      stdio: 'inherit',
+      env: { ...process.env },
+    }
+  );
+  frontendProc.on('exit', (code) => {
+    if (!isShuttingDown && code !== 0) {
+      console.warn(`[LabLens] Vite process exited unexpectedly (code: ${code}). Restarting...`);
+      setTimeout(() => {
+        if (!isShuttingDown && fs.existsSync(viteBin)) {
+          spawnVite();
+        }
+      }, 1500);
+    }
+  });
+}
+
+async function ensureFrontendRunning() {
+  if (fs.existsSync(viteBin)) {
+    spawnVite();
+    return;
+  }
+
+  // Bind port 3000 immediately so platform healthchecks pass right away on cold starts
+  await startBootstrapHttpServer();
+
+  console.log('[LabLens] Installing frontend dependencies in background...');
+  try {
+    const npmBin = isWin ? 'npm.cmd' : 'npm';
+    await runAsync(
+      npmBin,
+      ['--prefix', 'frontend', 'install', '--no-audit', '--no-fund', '--prefer-offline'],
+      {
+        cwd: __dirname,
+        shell: isWin,
+        onSpawn: (c) => {
+          npmInstallProc = c;
+        },
+      }
+    );
+    npmInstallProc = null;
+  } catch (err) {
+    npmInstallProc = null;
+    console.error('[LabLens] Failed to install frontend dependencies:', err?.message || err);
+    return;
+  }
+
+  if (isShuttingDown) return;
+  await closeBootstrapHttpServer();
+  if (fs.existsSync(viteBin)) {
+    spawnVite();
+  }
+}
+
+async function ensurePythonEnvReady() {
+  const candidates = [
+    ...(fs.existsSync(venvPython) ? [venvPython] : []),
+    ...(isWin ? ['python', 'python3'] : ['python3', 'python']),
+  ];
+  for (const bin of candidates) {
+    if (await checkPythonDeps(bin)) {
+      return bin;
+    }
+  }
+
+  console.log('[LabLens] Bootstrapping Python backend virtualenv & dependencies...');
+  const basePython = isWin ? 'python' : 'python3';
+  try {
+    if (!fs.existsSync(venvPip)) {
+      await runAsync(basePython, ['-m', 'venv', venvDir], {
+        cwd: __dirname,
+        onSpawn: (c) => {
+          pyBootstrapProc = c;
+        },
+      });
+    }
+    await runAsync(
+      venvPython,
+      ['-m', 'pip', 'install', '--no-cache-dir', '-r', 'backend/requirements.txt', 'Pillow'],
+      {
+        cwd: __dirname,
+        onSpawn: (c) => {
+          pyBootstrapProc = c;
+        },
+      }
+    );
+    pyBootstrapProc = null;
+    return venvPython;
+  } catch (err) {
+    pyBootstrapProc = null;
+    console.warn('[LabLens] Python virtualenv bootstrap notice:', err?.message || err);
+    return fs.existsSync(venvPython) ? venvPython : basePython;
+  }
+}
+
+async function startBackend(resolvedPython) {
+  if (isShuttingDown) return;
+
+  const healthy = await isBackendHealthy();
+  if (healthy) {
+    console.log('[LabLens] FastAPI backend is already running and healthy on 127.0.0.1:8001.');
+    return;
+  }
+
+  freePort8001();
+  const activePython = resolvedPython || (fs.existsSync(venvPython) ? venvPython : isWin ? 'python' : 'python3');
+  console.log(`[LabLens] Starting FastAPI Backend on 127.0.0.1:8001 using ${activePython}...`);
+  backendProc = spawn(
+    activePython,
+    ['-m', 'uvicorn', 'app.main:app', '--app-dir', backendDir, '--host', '127.0.0.1', '--port', '8001'],
+    {
+      cwd: backendDir,
+      stdio: 'inherit',
+      env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONPATH: backendDir },
+    }
+  );
+
+  backendProc.on('exit', (code) => {
+    if (!isShuttingDown) {
+      console.warn(`[LabLens] FastAPI backend process exited (code: ${code}).`);
+      if (backendRestartAttempts < 5) {
+        backendRestartAttempts += 1;
+        freePort8001();
+        setTimeout(() => startBackend(activePython), 1500);
+      }
+    }
+  });
+}
+
+async function ensureBackendRunning() {
+  const pythonBin = await ensurePythonEnvReady();
+  if (isShuttingDown) return;
+  await startBackend(pythonBin);
+}
+
+function freePort8002() {
+  if (isWin) return;
+  try {
+    execSync("pkill -9 -f 'server/geminiServer.mjs' 2>/dev/null || true", { stdio: 'ignore' });
+  } catch {
+    // ignore
+  }
+}
+
+function spawnGeminiServer() {
+  if (isShuttingDown || !fs.existsSync(geminiServerPath)) return;
+  freePort8002();
+  console.log('[LabLens] Starting Gemini AI & Live Voice sidecar on 127.0.0.1:8002...');
+  geminiProc = spawn(process.execPath, [geminiServerPath], {
+    cwd: __dirname,
+    stdio: 'inherit',
+    env: { ...process.env },
+  });
+  geminiProc.on('exit', (code) => {
+    if (!isShuttingDown && code !== 0) {
+      console.warn(`[LabLens] Gemini sidecar exited (code: ${code}). Restarting in 2s...`);
+      setTimeout(() => {
+        if (!isShuttingDown) spawnGeminiServer();
+      }, 2000);
+    }
+  });
+}
+
+async function main() {
+  // Bind port 3000 immediately via frontend (or bootstrap HTTP server) first, then start sidecars concurrently
+  const frontendPromise = ensureFrontendRunning();
+  spawnGeminiServer();
+  const backendPromise = ensureBackendRunning();
+  await Promise.all([frontendPromise, backendPromise]);
+}
+
+const shutdown = () => {
+  isShuttingDown = true;
+  if (bootstrapServer) {
+    try {
+      bootstrapServer.close();
+    } catch {
+      // ignore
+    }
+  }
+  if (npmInstallProc) npmInstallProc.kill('SIGTERM');
+  if (pyBootstrapProc) pyBootstrapProc.kill('SIGTERM');
+  if (backendProc) backendProc.kill('SIGTERM');
+  if (geminiProc) geminiProc.kill('SIGTERM');
+  if (frontendProc) frontendProc.kill('SIGTERM');
+  freePort8001();
+  freePort8002();
+  process.exit(0);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+main();
