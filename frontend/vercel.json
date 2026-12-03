@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://lablens-ai-backend-exrh.onrender.com/api/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://lablens-ai-backend-exrh.onrender.com/health"
+    }
+  ]
+}
