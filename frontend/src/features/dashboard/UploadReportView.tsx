@@ -52,6 +52,11 @@ export const UploadReportView: React.FC<UploadReportViewProps> = ({
       return;
     }
 
+    if (file.size === 0) {
+      setValidationWarning('Blank or empty file selected. Please upload a valid PDF, JPG, or PNG medical report.');
+      return;
+    }
+
     if (file.size > 15 * 1024 * 1024) {
       setValidationWarning('File exceeds the 15 MB maximum upload size limit.');
       return;
@@ -69,9 +74,13 @@ export const UploadReportView: React.FC<UploadReportViewProps> = ({
 
     setSelectedFile(file);
     setUploadStage(1);
-    setTimeout(() => setUploadStage(2), 350);
-    await onUploadFile(file, privacyMode, labName, reportDate, familyMemberId);
-    setUploadStage(0);
+    const stageTimer = window.setTimeout(() => setUploadStage(2), 350);
+    try {
+      await onUploadFile(file, privacyMode, labName, reportDate, familyMemberId);
+    } finally {
+      window.clearTimeout(stageTimer);
+      setUploadStage(0);
+    }
   };
 
   return (

@@ -1,0 +1,27 @@
+services:
+  # Optional Node.js Gemini AI & Live Voice Sidecar
+  # Required only if enabling Live Voice Companion (/ws/gemini-live),
+  # Google Search Grounding, or Gemini Maps Grounding in production.
+  #
+  # Note: The primary FastAPI backend (https://lablens-ai-backend-exrh.onrender.com)
+  # is already deployed and managed separately in Render Dashboard, so it is
+  # intentionally omitted from this Blueprint to avoid creating a duplicate
+  # service or overwriting existing production environment variables.
+  - type: web
+    name: lablens-ai-gemini-sidecar
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run start:gemini
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: FRONTEND_URL
+        value: https://lablens-ai-frontend-three.vercel.app
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_LIVE_MODEL
+        value: gemini-2.5-flash-native-audio-preview-12-2025

@@ -18,7 +18,6 @@ import {
   Firestore,
   doc,
   getDoc,
-  getDocFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -52,6 +51,10 @@ interface FirebaseAppletConfig {
   messagingSenderId?: string;
 }
 
+function trimValue(value?: string): string {
+  return (value || '').trim();
+}
+
 const localConfigModules = import.meta.glob<{ default?: FirebaseAppletConfig }>(
   '../../../firebase-applet-config.json',
   { eager: true }
@@ -59,22 +62,45 @@ const localConfigModules = import.meta.glob<{ default?: FirebaseAppletConfig }>(
 const localConfig: FirebaseAppletConfig =
   Object.values(localConfigModules)[0]?.default || {};
 
-const envApiKey = (import.meta.env.VITE_FIREBASE_API_KEY || '').trim();
+const envApiKey = trimValue(import.meta.env.VITE_FIREBASE_API_KEY);
 const firebaseConfig: FirebaseAppletConfig = envApiKey
   ? {
       apiKey: envApiKey,
-      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
-      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
-      storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
-      messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-      appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
-      firestoreDatabaseId: import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)',
+      authDomain: trimValue(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+      projectId: trimValue(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+      storageBucket: trimValue(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+      messagingSenderId: trimValue(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+      appId: trimValue(import.meta.env.VITE_FIREBASE_APP_ID),
+      firestoreDatabaseId: trimValue(import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID) || '(default)',
     }
-  : localConfig;
+  : {
+      apiKey: trimValue(localConfig.apiKey),
+      authDomain: trimValue(localConfig.authDomain),
+      projectId: trimValue(localConfig.projectId),
+      storageBucket: trimValue(localConfig.storageBucket),
+      messagingSenderId: trimValue(localConfig.messagingSenderId),
+      appId: trimValue(localConfig.appId),
+      firestoreDatabaseId: trimValue(localConfig.firestoreDatabaseId) || '(default)',
+    };
 
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('your-')
-);
+export function getMissingFirebaseEnvVars(): string[] {
+  const missing: string[] = [];
+  if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('your-')) {
+    missing.push('VITE_FIREBASE_API_KEY');
+  }
+  if (!firebaseConfig.authDomain || firebaseConfig.authDomain.startsWith('your-')) {
+    missing.push('VITE_FIREBASE_AUTH_DOMAIN');
+  }
+  if (!firebaseConfig.projectId || firebaseConfig.projectId.startsWith('your-')) {
+    missing.push('VITE_FIREBASE_PROJECT_ID');
+  }
+  if (!firebaseConfig.appId || firebaseConfig.appId.startsWith('your-')) {
+    missing.push('VITE_FIREBASE_APP_ID');
+  }
+  return missing;
+}
+
+export const isFirebaseConfigured = getMissingFirebaseEnvVars().length === 0;
 
 const app = isFirebaseConfigured
   ? getApps().length > 0
@@ -167,19 +193,31 @@ export function isFirebaseEmailPasswordDisabledError(err: unknown): boolean {
   return code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found';
 }
 
-async function testConnection() {
-  if (!firebaseDb) return;
-  try {
-    await getDocFromServer(doc(firebaseDb, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
+export function formatFirebaseAuthError(err: unknown): string {
+  const code = getFirebaseErrorCode(err);
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+  if (code === 'auth/configuration-not-found') {
+    return 'Firebase authentication is not configured.';
   }
-}
-
-if (typeof window !== 'undefined' && isFirebaseConfigured) {
-  void testConnection();
+  if (code === 'auth/unauthorized-domain') {
+    return `Domain "${host}" is not authorized in Firebase Authentication. Add it under Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'This sign-in provider is disabled in Firebase Console -> Authentication -> Sign-in method.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Sign-in popup was blocked by your browser. Allow popups for this site and try again.';
+  }
+  if (code === 'auth/invalid-api-key') {
+    return 'Firebase API key is invalid. Check your VITE_FIREBASE_API_KEY environment configuration.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error while contacting Firebase Authentication. Please check your connection and retry.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many authentication attempts. Please wait a moment and try again.';
+  }
+  return err instanceof Error ? err.message : 'Firebase authentication failed.';
 }
 
 export function subscribeFirebaseAuth(cb: (user: FirebaseUser | null) => void) {

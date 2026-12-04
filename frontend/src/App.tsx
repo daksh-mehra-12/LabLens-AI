@@ -125,10 +125,11 @@ export const App: React.FC = () => {
       const data = await ApiClient.listReports(famFilter || undefined);
       setReports(data);
       setActiveReport((prev) => {
-        if (data.length > 0 && (!prev || !data.some((r) => r.id === prev.id))) {
+        if (data.length === 0) return null;
+        if (!prev || !data.some((r) => r.id === prev.id)) {
           return data[0];
         }
-        return prev;
+        return data.find((r) => r.id === prev.id) || data[0];
       });
     } catch {
       // ignore

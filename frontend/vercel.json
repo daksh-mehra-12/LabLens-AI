@@ -7,6 +7,10 @@
     {
       "source": "/health",
       "destination": "https://lablens-ai-backend-exrh.onrender.com/health"
+    },
+    {
+      "source": "/((?!api/|health$|assets/).*)",
+      "destination": "/index.html"
     }
   ]
 }

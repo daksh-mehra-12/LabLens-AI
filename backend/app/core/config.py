@@ -25,7 +25,10 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_BYTES: int = 15 * 1024 * 1024 # 15 MB
     
     # CORS
+    FRONTEND_URL: str = ""
+    CORS_ORIGINS: str = ""
     BACKEND_CORS_ORIGINS: List[str] = [
+        "https://lablens-ai-frontend-three.vercel.app",
         "http://localhost:5173",
         "http://localhost:3000",
         "http://127.0.0.1:5173",
@@ -37,6 +40,17 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_ENABLED: bool = True
     USE_LOCAL_LLM_FALLBACK: bool = True
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        origins = list(self.BACKEND_CORS_ORIGINS)
+        for raw in (self.FRONTEND_URL, self.CORS_ORIGINS):
+            if raw:
+                for item in raw.split(","):
+                    cleaned = item.strip().rstrip("/")
+                    if cleaned and cleaned not in origins:
+                        origins.append(cleaned)
+        return origins
 
     model_config = SettingsConfigDict(
         case_sensitive=True,

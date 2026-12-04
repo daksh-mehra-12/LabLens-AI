@@ -271,7 +271,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [selectedFamilyFilter]);
+  }, [selectedFamilyFilter, reports]);
 
   const handleToggleReminderQuick = async (rem: HealthReminder) => {
     try {

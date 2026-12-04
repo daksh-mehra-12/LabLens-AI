@@ -40,6 +40,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
   onDownloadPdf,
 }) => {
   const [explanations, setExplanations] = useState<Record<string, any>>({});
+  const [failedExplanations, setFailedExplanations] = useState<Record<string, boolean>>({});
   const [visitSummary, setVisitSummary] = useState<VisitReadyData | null>(null);
   const [exportingCalendar, setExportingCalendar] = useState(false);
   const [calendarFeedback, setCalendarFeedback] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    setFailedExplanations({});
     if (report.parameters) {
       report.parameters.forEach(async (param) => {
         try {
@@ -56,7 +58,9 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
             setExplanations((prev) => ({ ...prev, [param.id]: exp }));
           }
         } catch {
-          // ignore
+          if (!cancelled) {
+            setFailedExplanations((prev) => ({ ...prev, [param.id]: true }));
+          }
         }
       });
     }
@@ -337,6 +341,16 @@ export const ResultsView: React.FC<ResultsViewProps> = ({
                         • {ctx}
                       </p>
                     ))}
+                  </div>
+                ) : failedExplanations[param.id] ? (
+                  <div className="space-y-1.5 text-xs text-[#4C625B] leading-relaxed">
+                    <p className="font-semibold text-[#11221E]">
+                      {param.test_name} recorded at {param.numeric_value ?? param.raw_value ?? 'N/A'} {param.unit || ''}.
+                    </p>
+                    <p>
+                      • Categorized as <strong>{param.classification_status}</strong> against the printed reference range (
+                      {param.reference_range_raw || 'not specified on report'}). Review alongside clinical history with your doctor.
+                    </p>
                   </div>
                 ) : (
                   <div className="text-xs text-[#4C625B] italic">Loading vetted educational context…</div>

@@ -1,5 +1,12 @@
-const API_BASE = '/api/v1';
-import { ClientReportDecoder } from './clientReportDecoder';
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!configured) {
+    return '/api/v1';
+  }
+  return configured.endsWith('/api/v1') ? configured : `${configured}/api/v1`;
+}
+
+const API_BASE = resolveApiBase();
 
 export class ApiClient {
   private static token: string | null = localStorage.getItem('lablens_token');
@@ -42,6 +49,12 @@ export class ApiClient {
       return {} as T;
     }
 
+    if (res.status === 413) {
+      throw new Error(
+        'Uploaded file exceeded the server or proxy request size limit (4.5 MB on Vercel proxy, 15 MB direct backend limit). Configure VITE_API_BASE_URL to point directly to the backend URL or upload a smaller file.'
+      );
+    }
+
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     const rawText = await res.text();
     const trimmed = rawText.trimStart();
@@ -49,16 +62,21 @@ export class ApiClient {
       contentType.includes('text/html') ||
       trimmed.startsWith('<');
 
-    // Detect HTML response from container warmup page, proxy error page, or auth bridge redirect
+    // Retry transient cold-start/gateway HTML pages on safe idempotent GET requests
+    const method = (options.method || 'GET').toUpperCase();
     if (isHtmlPayload) {
-      if (res.status === 413) {
-        throw new Error('Uploaded file is too large for the server gateway. Please upload a PDF, JPG, or PNG under 15 MB.');
-      }
-      if (retries > 0) {
-        await new Promise((r) => setTimeout(r, 900));
+      if (retries > 0 && (method === 'GET' || res.status === 502 || res.status === 503 || res.status === 504)) {
+        const delayMs = retries >= 2 ? 1200 : 2500;
+        await new Promise((r) => setTimeout(r, delayMs));
         return this.request<T>(endpoint, options, retries - 1);
       }
-      throw new Error('HTML_PROXY_INTERCEPT');
+      throw new Error('Backend gateway returned an unexpected HTML response. If the backend is waking up from sleep, please retry in a moment.');
+    }
+
+    if (retries > 0 && method === 'GET' && [502, 503, 504].includes(res.status)) {
+      const delayMs = retries >= 2 ? 1200 : 2500;
+      await new Promise((r) => setTimeout(r, delayMs));
+      return this.request<T>(endpoint, options, retries - 1);
     }
 
     if (!res.ok) {
@@ -127,23 +145,10 @@ export class ApiClient {
 
   // Reports
   static async uploadReport(formData: FormData) {
-    try {
-      return await this.request<any>('/reports/upload', {
-        method: 'POST',
-        body: formData,
-      });
-    } catch (err: any) {
-      const msg = String(err?.message || '');
-      if (
-        msg === 'HTML_PROXY_INTERCEPT' ||
-        msg.includes('<!doctype') ||
-        msg.includes('Unexpected token') ||
-        msg.includes('Invalid JSON response')
-      ) {
-        return await ClientReportDecoder.decodeFormData(formData);
-      }
-      throw err;
-    }
+    return await this.request<any>('/reports/upload', {
+      method: 'POST',
+      body: formData,
+    });
   }
 
   static async listReports(familyMemberId?: string) {
@@ -405,8 +410,21 @@ export class ApiClient {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 
-    const res = await fetch(`${API_BASE}${endpoint}`, { headers });
-    if (!res.ok) throw new Error('Failed to generate export file');
+    const res = await fetch(`${API_BASE}${endpoint}`, {
+      headers,
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      let msg = 'Failed to generate export file.';
+      try {
+        const data = await res.json();
+        const detail = data?.detail ?? data?.message ?? data?.error;
+        if (detail) msg = String(detail);
+      } catch {
+        // ignore JSON parse failure
+      }
+      throw new Error(msg);
+    }
 
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);

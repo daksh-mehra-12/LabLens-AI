@@ -35,6 +35,7 @@ export const MyReportsView: React.FC<MyReportsViewProps> = ({
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const uniqueLabs = useMemo(() => {
     const labs = new Set<string>();
@@ -123,6 +124,25 @@ export const MyReportsView: React.FC<MyReportsViewProps> = ({
           <span>Upload New Report</span>
         </button>
       </div>
+
+      {exportError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{exportError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="text-rose-700 font-bold hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Filter, Sort and Search Bar */}
       <div className="p-4 rounded-2xl bg-white border border-[#A5BEB0]/60 space-y-3 shadow-xs">
@@ -339,7 +359,12 @@ export const MyReportsView: React.FC<MyReportsViewProps> = ({
                         <Download className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => ApiClient.downloadReportCsv(rep.id)}
+                        onClick={() => {
+                          setExportError(null);
+                          ApiClient.downloadReportCsv(rep.id).catch((err: any) =>
+                            setExportError(err?.message || 'Failed to download report CSV.')
+                          );
+                        }}
                         className="p-1.5 rounded-lg text-[#52635B] hover:text-[#204D3B] hover:bg-[#E5EEE6] transition-colors cursor-pointer"
                         title="Download CSV"
                         aria-label={`Download CSV for ${rep.file_name}`}

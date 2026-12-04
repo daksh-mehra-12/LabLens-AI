@@ -18,6 +18,7 @@ import {
   sendFirebasePasswordReset,
   getFirebaseErrorCode,
   isFirebaseEmailPasswordDisabledError,
+  formatFirebaseAuthError,
 } from '../../lib/firebase';
 import {
   getSavedLastEmail,
@@ -74,9 +75,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const syncedUser = await syncFirebaseUserToBackend(fbUser);
       onSuccess(syncedUser);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in was cancelled or failed.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setError(msg);
+      const code = getFirebaseErrorCode(err);
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setError(code ? formatFirebaseAuthError(err) : err instanceof Error ? err.message : 'Google sign-in failed.');
       }
     } finally {
       setGoogleLoading(false);
@@ -160,7 +161,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           if (code === 'auth/weak-password') {
             throw new Error('Password must be at least 6 characters long.');
           }
-          if (!isFirebaseEmailPasswordDisabledError(fbErr)) {
+          if (!isFirebaseEmailPasswordDisabledError(fbErr) && code !== 'auth/network-request-failed') {
             throw fbErr;
           }
         }
@@ -204,7 +205,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Authentication request failed.';
+      const code = getFirebaseErrorCode(err);
+      const msg = code ? formatFirebaseAuthError(err) : err instanceof Error ? err.message : 'Authentication request failed.';
       setError(msg);
     } finally {
       setLoading(false);

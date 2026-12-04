@@ -250,16 +250,19 @@ class DocumentExtractionService:
 
         parsed = None
 
-        # Path A: Local Node Gemini sidecar (already has @google/genai + GEMINI_API_KEY + model fallback)
-        try:
+        # Path A: Gemini sidecar service (explicit URL or local Node sidecar on 127.0.0.1:8002)
+        sidecar_base = (os.environ.get("GEMINI_SIDECAR_URL") or "").strip().rstrip("/")
+        if not sidecar_base:
             sidecar_port = os.environ.get("GEMINI_SERVER_PORT", "8002")
+            sidecar_base = f"http://127.0.0.1:{sidecar_port}"
+        try:
             payload = json.dumps({
                 "fileBase64": base64.b64encode(file_bytes).decode("ascii"),
                 "mimeType": mime_type,
                 "filename": os.path.basename(file_path),
             }).encode("utf-8")
             req = urllib.request.Request(
-                f"http://127.0.0.1:{sidecar_port}/api/gemini/extract-report",
+                f"{sidecar_base}/api/gemini/extract-report",
                 data=payload,
                 headers={"Content-Type": "application/json"},
                 method="POST",

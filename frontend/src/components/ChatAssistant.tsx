@@ -9,6 +9,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { ApiClient } from '../lib/api';
+import { getGeminiHttpUrl } from '../lib/gemini';
 import { Report, ChatMessage } from '../types';
 import { RichClinicalMessage } from './RichClinicalMessage';
 
@@ -119,32 +120,35 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         .map((m) => ({ role: m.role, content: m.content }));
 
       let replied = false;
-      try {
-        const res = await fetch('/api/gemini/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: userMsg,
-            history,
-            language: selectedLang,
-            reportContext: buildCompactContext(activeReport, selectedParamId),
-            useGoogleSearch: false,
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              content: data.reply,
-              sources: Array.isArray(data.sources) ? data.sources : [],
-            },
-          ]);
-          replied = true;
+      const geminiChatUrl = getGeminiHttpUrl('/api/gemini/chat');
+      if (geminiChatUrl) {
+        try {
+          const res = await fetch(geminiChatUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: userMsg,
+              history,
+              language: selectedLang,
+              reportContext: buildCompactContext(activeReport, selectedParamId),
+              useGoogleSearch: false,
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: 'assistant',
+                content: data.reply,
+                sources: Array.isArray(data.sources) ? data.sources : [],
+              },
+            ]);
+            replied = true;
+          }
+        } catch {
+          // Fallback to backend chat
         }
-      } catch {
-        // Fallback to backend chat
       }
 
       if (!replied) {

@@ -21,7 +21,10 @@ import {
   signInWithGoogle,
   listBaselineAlertAcks,
   acknowledgeBaselineAlertInCloud,
+  formatFirebaseAuthError,
+  getFirebaseErrorCode,
 } from '../../lib/firebase';
+import { syncFirebaseUserToBackend } from '../../lib/authSync';
 import { MyReportsView } from '../dashboard/MyReportsView';
 import { HealthGoalsView } from './HealthGoalsView';
 import { ComparabilityView } from '../comparison/ComparabilityView';
@@ -86,6 +89,8 @@ export const MyHealthView: React.FC<MyHealthViewProps> = ({
   });
   const [fbUserEmail, setFbUserEmail] = useState<string | null>(() => auth.currentUser?.email || null);
   const [fbUid, setFbUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncLoading, setSyncLoading] = useState<boolean>(false);
   const [notifSent, setNotifSent] = useState<boolean>(false);
 
   useEffect(() => {
@@ -246,6 +251,22 @@ export const MyHealthView: React.FC<MyHealthViewProps> = ({
   ];
 
   const normalizedTab = activeSubTab === 'reminders' ? 'family' : activeSubTab;
+  const handleSyncWithGoogle = async () => {
+    setSyncError(null);
+    setSyncLoading(true);
+    try {
+      const fbUser = await signInWithGoogle();
+      await syncFirebaseUserToBackend(fbUser);
+    } catch (err: unknown) {
+      const code = getFirebaseErrorCode(err);
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setSyncError(code ? formatFirebaseAuthError(err) : err instanceof Error ? err.message : 'Google cloud sync failed.');
+      }
+    } finally {
+      setSyncLoading(false);
+    }
+  };
+
   const primaryBannerMarker =
     activeBaselineAlerts[0]?.canonicalCode ||
     triggeredCustomAlerts[0]?.rule.canonical_code ||
@@ -299,15 +320,33 @@ export const MyHealthView: React.FC<MyHealthViewProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => void signInWithGoogle().catch(() => {})}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F8F6] hover:bg-[#E5EEE6] border border-[#C6DBD3] text-[11px] font-semibold text-[#0F5C4D] cursor-pointer"
+              disabled={syncLoading}
+              onClick={() => void handleSyncWithGoogle()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F4F8F6] hover:bg-[#E5EEE6] border border-[#C6DBD3] text-[11px] font-semibold text-[#0F5C4D] cursor-pointer disabled:opacity-60"
             >
               <Cloud className="w-3.5 h-3.5" />
-              <span>Sync with Google</span>
+              <span>{syncLoading ? 'Connecting…' : 'Sync with Google'}</span>
             </button>
           )}
         </div>
       </div>
+
+      {syncError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center justify-between gap-3"
+        >
+          <span>{syncError}</span>
+          <button
+            type="button"
+            onClick={() => setSyncError(null)}
+            aria-label="Dismiss sync error"
+            className="p-1 rounded-lg hover:bg-rose-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Longitudinal Baseline-Aware Threshold Notification Banner */}
       {activeBaselineAlerts.length > 0 && !bannerDismissed && (

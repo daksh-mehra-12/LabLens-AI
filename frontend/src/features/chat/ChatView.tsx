@@ -16,6 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ApiClient } from '../../lib/api';
+import { getGeminiHttpUrl, getGeminiLiveWsUrl } from '../../lib/gemini';
 import { Report, ChatMessage } from '../../types';
 import { KnowledgeHubView } from '../knowledge_hub/KnowledgeHubView';
 import { RichClinicalMessage } from '../../components/RichClinicalMessage';
@@ -273,6 +274,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   const startVoiceSession = async () => {
     setVoiceError(null);
+    const wsUrl = getGeminiLiveWsUrl(selectedLang);
+    if (!wsUrl) {
+      setVoiceError(
+        'Live Voice Companion requires the Gemini Sidecar service and GEMINI_API_KEY configured with VITE_GEMINI_API_URL (or VITE_GEMINI_WS_URL). Standard text chat remains fully active.'
+      );
+      setVoiceState('error');
+      return;
+    }
+
     setVoiceState('connecting');
 
     try {
@@ -286,8 +296,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       });
       micStreamRef.current = stream;
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${window.location.host}/ws/gemini-live?lang=${selectedLang}`);
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -394,34 +403,37 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
       const reportContext = buildReportContextString(currentSelectedReport, selectedParamId);
 
-      // Prefer Gemini 4 Hydrogen server-side chat (with crisp headings/subheadings + language enforcement + optional Search Grounding)
+      // Prefer Gemini sidecar chat when configured (Search Grounding + headings + language enforcement)
       let replied = false;
-      try {
-        const geminiRes = await fetch('/api/gemini/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: q,
-            history: historyPayload,
-            language: selectedLang,
-            reportContext,
-            useGoogleSearch,
-          }),
-        });
-        if (geminiRes.ok) {
-          const data = await geminiRes.json();
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              content: data.reply,
-              sources: Array.isArray(data.sources) ? data.sources : [],
-            },
-          ]);
-          replied = true;
+      const geminiChatUrl = getGeminiHttpUrl('/api/gemini/chat');
+      if (geminiChatUrl) {
+        try {
+          const geminiRes = await fetch(geminiChatUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: q,
+              history: historyPayload,
+              language: selectedLang,
+              reportContext,
+              useGoogleSearch,
+            }),
+          });
+          if (geminiRes.ok) {
+            const data = await geminiRes.json();
+            setMessages((prev) => [
+              ...prev,
+              {
+                role: 'assistant',
+                content: data.reply,
+                sources: Array.isArray(data.sources) ? data.sources : [],
+              },
+            ]);
+            replied = true;
+          }
+        } catch {
+          // Fall through to deterministic FastAPI medical knowledge backend
         }
-      } catch {
-        // Fall through to deterministic FastAPI medical knowledge backend
       }
 
       if (!replied) {

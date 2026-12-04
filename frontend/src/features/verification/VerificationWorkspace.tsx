@@ -97,6 +97,7 @@ export const VerificationWorkspace: React.FC<VerificationWorkspaceProps> = ({
   const [editUnit, setEditUnit] = useState<string>('');
   const [editRange, setEditRange] = useState<string>('');
   const [editReason, setEditReason] = useState<string>('User manual verification correction');
+  const [savingParamId, setSavingParamId] = useState<string | null>(null);
 
   const selectedParam = report.parameters?.find((p) => p.id === selectedParamId);
 
@@ -108,13 +109,20 @@ export const VerificationWorkspace: React.FC<VerificationWorkspaceProps> = ({
   };
 
   const saveEdit = async (paramId: string) => {
-    await onUpdateParameter(paramId, {
-      numeric_value: parseFloat(editValue) || null,
-      unit: editUnit,
-      reference_range_raw: editRange,
-      reason: editReason,
-    });
-    setEditingParamId(null);
+    setSavingParamId(paramId);
+    try {
+      const trimmedVal = editValue.trim();
+      const parsedVal = trimmedVal === '' ? NaN : Number(trimmedVal);
+      await onUpdateParameter(paramId, {
+        numeric_value: Number.isFinite(parsedVal) ? parsedVal : null,
+        unit: editUnit,
+        reference_range_raw: editRange,
+        reason: editReason,
+      });
+      setEditingParamId(null);
+    } finally {
+      setSavingParamId(null);
+    }
   };
 
   const handleAddAnnotation = (ann: HighlightAnnotation) => {
@@ -525,10 +533,11 @@ export const VerificationWorkspace: React.FC<VerificationWorkspaceProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => saveEdit(param.id)}
-                        className="px-4 py-1.5 rounded-lg bg-[#0F5C4D] text-white font-bold text-xs hover:bg-[#0B463B] cursor-pointer"
+                        disabled={savingParamId === param.id}
+                        onClick={() => void saveEdit(param.id)}
+                        className="px-4 py-1.5 rounded-lg bg-[#0F5C4D] text-white font-bold text-xs hover:bg-[#0B463B] disabled:opacity-60 cursor-pointer"
                       >
-                        Save & Reclassify
+                        {savingParamId === param.id ? 'Saving…' : 'Save & Reclassify'}
                       </button>
                     </div>
                   </div>

@@ -31,6 +31,7 @@ import {
 import { Report } from '../../types';
 import { deriveHealthCareContext } from '../../utils/nearbyRecommendations';
 import { RichClinicalMessage } from '../../components/RichClinicalMessage';
+import { getGeminiHttpUrl } from '../../lib/gemini';
 
 interface NearbyHealthcareViewProps {
   reports?: Report[];
@@ -449,12 +450,20 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
   const handleAskGeminiMaps = async (customQuery?: string) => {
     const q = (customQuery || mapsAiPrompt).trim();
     if (!q || mapsAiLoading) return;
+    const mapsUrl = getGeminiHttpUrl('/api/gemini/maps-grounding');
+    if (!mapsUrl) {
+      setMapsAiReply(
+        'Gemini Maps Care Finder requires the optional Gemini AI Sidecar service (`VITE_GEMINI_API_URL`) with `GEMINI_API_KEY` configured.'
+      );
+      return;
+    }
+
     setMapsAiLoading(true);
     setMapsAiReply(null);
     setMapsAiPlaces([]);
 
     try {
-      const res = await fetch('/api/gemini/maps-grounding', {
+      const res = await fetch(mapsUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
