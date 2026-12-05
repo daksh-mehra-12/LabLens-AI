@@ -2,12 +2,21 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.core.config import settings
 
-# If SQLite is used, ensure connect_args includes check_same_thread=False
-is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+
+def _normalize_database_url(raw_url: str) -> str:
+    url = (raw_url or "").strip()
+    # Render & Heroku PostgreSQL connection strings often use postgres://, which SQLAlchemy 2.0 rejects
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+DATABASE_URI = _normalize_database_url(settings.DATABASE_URL)
+is_sqlite = DATABASE_URI.startswith("sqlite")
 connect_args = {"check_same_thread": False, "timeout": 15} if is_sqlite else {}
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    DATABASE_URI,
     connect_args=connect_args,
     pool_pre_ping=True
 )

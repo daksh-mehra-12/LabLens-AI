@@ -45,53 +45,41 @@ export function setManualLock(locked: boolean): void {
 }
 
 /**
- * Synchronizes an authenticated Firebase user (Google or Email/Password) with the backend JWT session.
- * If the container's local SQLite file was reset between sessions, this automatically re-provisions
- * the backend record so the user seamlessly retains access without losing their login.
+ * Synchronizes an authenticated Firebase user (Google or Email/Password) with the backend JWT session
+ * by exchanging a cryptographically signed Firebase ID token. Only falls back to direct email/password
+ * auth when the user explicitly supplied a password and backend Firebase verification is not yet configured.
  */
 export async function syncFirebaseUserToBackend(
   fbUser: FirebaseUser,
   explicitPassword?: string,
   explicitFullName?: string
 ): Promise<UserType> {
-  const userEmail = normalizeAuthEmail(fbUser.email || `${fbUser.uid}@lablens.app`);
+  const userEmail = normalizeAuthEmail(fbUser.email || '');
   const userName = (explicitFullName || fbUser.displayName || userEmail.split('@')[0] || 'Patient').trim();
-  const primaryPass = explicitPassword || `fb_${fbUser.uid.slice(0, 18)}_LabLens!`;
 
   try {
-    const res = await ApiClient.login(userEmail, primaryPass);
-    saveLastEmail(userEmail);
+    const idToken = await fbUser.getIdToken();
+    const res = await ApiClient.firebaseLogin(idToken);
+    if (userEmail) saveLastEmail(userEmail);
     return res.user;
-  } catch {
+  } catch (err) {
+    if (!explicitPassword || !userEmail) {
+      throw err;
+    }
     try {
-      await ApiClient.register({
-        email: userEmail,
-        password: primaryPass,
-        full_name: userName,
-        role: 'patient',
-      });
-      const res = await ApiClient.login(userEmail, primaryPass);
+      const res = await ApiClient.login(userEmail, explicitPassword);
       saveLastEmail(userEmail);
       return res.user;
     } catch {
-      // If the primary email already exists in SQLite with a different password (e.g. Google sign-in after password signup)
-      const linkedEmail = `cloud_${fbUser.uid.slice(0, 18).toLowerCase()}@lablens.app`;
-      const derivedPass = `fb_${fbUser.uid.slice(0, 18)}_LabLens!`;
-      try {
-        const res = await ApiClient.login(linkedEmail, derivedPass);
-        saveLastEmail(userEmail);
-        return { ...res.user, email: userEmail, full_name: userName };
-      } catch {
-        await ApiClient.register({
-          email: linkedEmail,
-          password: derivedPass,
-          full_name: userName,
-          role: 'patient',
-        });
-        const res = await ApiClient.login(linkedEmail, derivedPass);
-        saveLastEmail(userEmail);
-        return { ...res.user, email: userEmail, full_name: userName };
-      }
+      await ApiClient.register({
+        email: userEmail,
+        password: explicitPassword,
+        full_name: userName,
+        role: 'patient',
+      });
+      const res = await ApiClient.login(userEmail, explicitPassword);
+      saveLastEmail(userEmail);
+      return res.user;
     }
   }
 }

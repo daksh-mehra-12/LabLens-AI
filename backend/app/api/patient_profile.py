@@ -18,6 +18,7 @@ from app.schemas.schemas import (
     HealthAlertRuleCreate, HealthAlertRuleUpdate, HealthAlertRuleOut
 )
 from app.services.auth.service import get_current_user
+from app.core.security import sanitize_csv_cell
 from app.services.exports.service import PdfExportService
 
 router = APIRouter(prefix="/patient", tags=["Patient Health History & Portfolio"])
@@ -711,19 +712,19 @@ def export_all_parameters_csv(
         for p in params:
             writer.writerow([
                 r.id,
-                r.file_name,
-                r.lab_name or "",
-                r.report_date or "",
-                r.panel_category or "",
-                p.test_name,
-                p.canonical_code or "",
-                p.section_panel or "",
+                sanitize_csv_cell(r.file_name),
+                sanitize_csv_cell(r.lab_name or ""),
+                sanitize_csv_cell(r.report_date or ""),
+                sanitize_csv_cell(r.panel_category or ""),
+                sanitize_csv_cell(p.test_name),
+                sanitize_csv_cell(p.canonical_code or ""),
+                sanitize_csv_cell(p.section_panel or ""),
                 p.numeric_value if p.numeric_value is not None else "",
-                p.raw_value or "",
-                p.unit or "",
-                p.reference_range_raw or "",
-                p.classification_status,
-                p.verification_status
+                sanitize_csv_cell(p.raw_value or ""),
+                sanitize_csv_cell(p.unit or ""),
+                sanitize_csv_cell(p.reference_range_raw or ""),
+                sanitize_csv_cell(p.classification_status),
+                sanitize_csv_cell(p.verification_status)
             ])
     csv_bytes = output.getvalue().encode("utf-8")
     return StreamingResponse(

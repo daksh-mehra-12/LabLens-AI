@@ -1,3 +1,4 @@
+import secrets
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -10,11 +11,11 @@ from app.core.security import verify_password, get_password_hash, create_access_
 from app.models.models import User, UserRole, WebAuthnCredential, utc_now
 from app.schemas.schemas import (
     UserCreate, UserLogin, UserOut, Token,
-    ForgotPasswordRequest, ResetPasswordRequest,
+    ForgotPasswordRequest, ResetPasswordRequest, FirebaseAuthRequest,
     WebAuthnRegisterVerifyRequest, WebAuthnLoginOptionsRequest,
     WebAuthnLoginVerifyRequest, WebAuthnCredentialOut,
 )
-from app.services.auth.service import get_current_user
+from app.services.auth.service import get_current_user, verify_firebase_id_token
 from app.services.auth.webauthn_service import WebAuthnService, b64url_encode
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -90,48 +91,85 @@ def login_json(credentials: UserLogin, db: Session = Depends(get_db)):
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+@router.post("/firebase", response_model=Token)
+def firebase_exchange(req: FirebaseAuthRequest, db: Session = Depends(get_db)):
+    """
+    Exchanges a verified Firebase Authentication ID token for a scoped LabLens backend JWT.
+    """
+    claims = verify_firebase_id_token(req.id_token)
+    raw_email = _normalize_email(str(claims.get("email") or ""))
+    email_verified = bool(claims.get("email_verified"))
+
+    if not raw_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Firebase account must have a valid email address."
+        )
+
+    user = _find_user_by_email(db, raw_email)
+    if user and not email_verified:
+        # Prevent pre-hijacking an existing unlinked local account using an unverified Firebase email claim
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email address in Firebase before linking to an existing LabLens account."
+        )
+
+    if not user:
+        display_name = str(claims.get("name") or raw_email.split("@")[0] or "Patient").strip()[:120]
+        user = User(
+            email=raw_email,
+            hashed_password=get_password_hash(secrets.token_urlsafe(32)),
+            full_name=display_name,
+            role=UserRole.PATIENT,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    access_token = create_access_token(subject=user.id)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": user,
+    }
+
+
 @router.post("/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    user = _find_user_by_email(db, req.email)
-    if not user:
-        return {
-            "success": True,
-            "message": "If this email is registered in LabLens, a recovery code has been generated."
-        }
-    recovery_token = create_access_token(subject=user.id)
+    # Never expose recovery tokens or confirm whether an account exists in HTTP responses.
+    _find_user_by_email(db, req.email)
     return {
         "success": True,
-        "message": "Password recovery key generated.",
-        "recovery_token": recovery_token,
-        "email": user.email
+        "message": (
+            "If an account exists for that email address, recovery instructions have been processed. "
+            "Cloud/Google-linked accounts can reset via Firebase email; local accounts without an external email relay must be reset with an administrator-issued reset token."
+        )
     }
+
 
 @router.post("/reset-password")
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
-    user = _find_user_by_email(db, req.email)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User account associated with this email not found."
-        )
-    if not req.token:
+    generic_error = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired password recovery token."
+    )
+    if not req.token or not req.token.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A valid recovery token is required to reset your password."
         )
+    user = _find_user_by_email(db, req.email)
+    if not user:
+        raise generic_error
     try:
-        payload = jwt.decode(req.token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(req.token.strip(), settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        if payload.get("token_use") != "password_reset":
+            raise generic_error
         token_sub = payload.get("sub")
         if token_sub != user.id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid recovery token for this account."
-            )
+            raise generic_error
     except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired recovery token. Please request a new recovery key."
-        )
+        raise generic_error
     user.hashed_password = get_password_hash(req.new_password)
     db.commit()
     return {

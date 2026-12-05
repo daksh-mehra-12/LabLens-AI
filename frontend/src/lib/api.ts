@@ -125,6 +125,17 @@ export class ApiClient {
     return res;
   }
 
+  static async firebaseLogin(idToken: string) {
+    const res = await this.request<any>('/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    if (res.access_token) {
+      this.setToken(res.access_token);
+    }
+    return res;
+  }
+
   static async getMe() {
     return this.request<any>('/auth/me');
   }

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Q
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.security import sanitize_csv_cell
 from app.models.models import (
     User, Report, ReportParameter, QualityRadarEvaluation,
     AuditLog, UserRole, PrivacyMode, ReportStatus, FamilyMember
@@ -134,6 +135,14 @@ async def upload_report(
         resolved_date = (report_date and report_date.strip()) or extracted_meta.get("report_date")
         resolved_lab = (lab_name and lab_name.strip()) or extracted_meta.get("lab_name")
 
+        ext = os.path.splitext(safe_filename)[1].lower()
+        verified_mime = {
+            ".pdf": "application/pdf",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+        }.get(ext, "application/pdf")
+
         # 3. Create Report record
         new_report = Report(
             owner_id=current_user.id,
@@ -142,7 +151,7 @@ async def upload_report(
             storage_path=file_path,
             file_hash_sha256=file_hash,
             file_size_bytes=len(content),
-            mime_type=file.content_type or "application/pdf",
+            mime_type=verified_mime,
             privacy_mode=privacy_mode if privacy_mode in [PrivacyMode.PRIVATE_HISTORY, PrivacyMode.TEMPORARY_SESSION] else PrivacyMode.PRIVATE_HISTORY,
             status=ReportStatus.EXTRACTED,
             report_date=resolved_date,
@@ -233,7 +242,11 @@ async def upload_report(
                 os.remove(file_path)
             except OSError:
                 pass
-        err_msg = f"Failed to process uploaded document: {str(exc)}"
+        err_msg = (
+            f"Failed to process uploaded document: {str(exc)}"
+            if settings.DEBUG
+            else "Failed to process uploaded document. Please ensure the file is a valid PDF, JPG, or PNG lab report."
+        )
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={
@@ -294,7 +307,8 @@ def get_report_file(
     with open(real_file_path, "rb") as f:
         data = f.read()
 
-    media_type = report.mime_type or "application/pdf"
+    allowed_mimes = {"application/pdf", "image/jpeg", "image/png"}
+    media_type = report.mime_type if report.mime_type in allowed_mimes else "application/pdf"
     safe_name = os.path.basename(report.file_name or "report.pdf").replace('"', "")
     return Response(
         content=data,
@@ -302,6 +316,7 @@ def get_report_file(
         headers={
             "Content-Disposition": f'inline; filename="{safe_name}"',
             "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 
@@ -323,17 +338,17 @@ def export_report_csv(
     ])
     for p in params:
         writer.writerow([
-            report.file_name,
-            report.report_date or "Unspecified",
-            report.lab_name or "Unspecified",
-            p.section_panel or report.panel_category or "Clinical Pathology",
-            p.test_name,
-            p.canonical_code or "",
-            p.numeric_value if p.numeric_value is not None else (p.raw_value or ""),
-            p.unit or "",
-            p.reference_range_raw or "",
-            p.classification_status,
-            p.verification_status,
+            sanitize_csv_cell(report.file_name),
+            sanitize_csv_cell(report.report_date or "Unspecified"),
+            sanitize_csv_cell(report.lab_name or "Unspecified"),
+            sanitize_csv_cell(p.section_panel or report.panel_category or "Clinical Pathology"),
+            sanitize_csv_cell(p.test_name),
+            sanitize_csv_cell(p.canonical_code or ""),
+            sanitize_csv_cell(p.numeric_value if p.numeric_value is not None else (p.raw_value or "")),
+            sanitize_csv_cell(p.unit or ""),
+            sanitize_csv_cell(p.reference_range_raw or ""),
+            sanitize_csv_cell(p.classification_status),
+            sanitize_csv_cell(p.verification_status),
             float(p.ocr_confidence or 1.0)
         ])
 

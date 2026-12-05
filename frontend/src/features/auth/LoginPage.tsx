@@ -183,7 +183,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           if (!targetEmail) {
             throw new Error('Please enter your registered email address.');
           }
-          // Send Firebase reset email if enabled (non-blocking) alongside backend token recovery
+          // Send Firebase reset email if enabled (non-blocking) alongside backend request
           void sendFirebasePasswordReset(targetEmail).catch(() => {});
           const res = await ApiClient.forgotPassword(targetEmail);
           setSuccessMessage(res.message);
@@ -302,9 +302,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <h2 className="text-base font-bold text-white">Account Recovery</h2>
                 <p className="text-xs text-teal-100/75 mt-0.5">
                   {forgotStep === 1
-                    ? 'Enter your registered email to generate a recovery token.'
-                    : 'Enter the recovery token and set your new password.'}
+                    ? 'Enter your registered email to receive recovery instructions (or enter an issued reset token).'
+                    : 'Enter your issued recovery token and set your new password.'}
                 </p>
+                {forgotStep === 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep(2)}
+                    className="mt-1.5 text-[11px] font-semibold text-[#7bf7ec] hover:underline cursor-pointer"
+                  >
+                    Already have a recovery token? Enter it here
+                  </button>
+                )}
               </div>
             )}
 

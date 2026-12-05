@@ -160,7 +160,7 @@ The frontend lives in `frontend/` and is a single-page application built with **
   - `my_health/`, `comparison/`: `MyHealthView.tsx`, `HealthTimelineView.tsx`, `HealthAnatomy3DView.tsx` (Three.js), `HealthGoalsView.tsx`, `AlertThresholdsView.tsx`, `ConsolidatedPdfExportCard.tsx`, `ComparabilityView.tsx`.
   - `chat/`, `knowledge_hub/`, `nearby/`, `doctor_care/`, `privacy/`, `help/`: Chat + Live Voice Companion, searchable glossary, Google Maps clinic finder, medical history/family/reminders workspace, and safety documentation.
 - **API Client & Deterministic Client Helpers (`src/lib/`, `src/utils/`)**:
-  - `lib/api.ts`: Centralized REST client targeting `/api/v1` with Bearer token management and local client fallback (`clientReportDecoder.ts`) when testing client-side parsing.
+  - `lib/api.ts` & `lib/gemini.ts`: Centralized REST client targeting `/api/v1` with Bearer token management, proxy/cold-start handling, and sidecar URL resolution.
   - `lib/firebase.ts` & `lib/authSync.ts`: Graceful Firebase initialization supporting either `VITE_FIREBASE_*` environment variables or an optional local `firebase-applet-config.json`.
   - `utils/`: Pure TypeScript calculation and validation utilities (`healthAlerts.ts`, `baselineAlerts.ts`, `predictiveTrend.ts`, `reportComparison.ts`, `timeframeSummary.ts`, `icsCalendar.ts`, `healthDataExport.ts`, `nearbyRecommendations.ts`, `firebasePayloads.ts`) with accompanying `.test.ts` suites.
 
@@ -496,7 +496,8 @@ All template variables are documented in [`.env.example`](.env.example):
 | `POST` | `/api/v1/auth/login` | OAuth2 form login returning Bearer JWT |
 | `POST` | `/api/v1/auth/login-json` | JSON email/password login returning Bearer JWT |
 | `GET` | `/api/v1/auth/me` | Retrieve authenticated user profile |
-| `POST` | `/api/v1/auth/forgot-password` | Generate password reset token |
+| `POST` | `/api/v1/auth/firebase` | Exchange verified Firebase ID token for backend JWT (`POST`) |
+| `POST` | `/api/v1/auth/forgot-password` | Process password recovery request without disclosing tokens publicly |
 | `POST` | `/api/v1/auth/reset-password` | Complete password reset using valid token |
 | `GET` | `/api/v1/auth/webauthn/credentials` | List user's registered WebAuthn passkeys |
 | `POST` | `/api/v1/auth/webauthn/register/options` | Begin WebAuthn passkey registration challenge |
@@ -560,7 +561,7 @@ All template variables are documented in [`.env.example`](.env.example):
 | `POST` | `/api/gemini/chat` | Multilingual AI comprehension with optional Google Search grounding (`503` if key absent) |
 | `POST` | `/api/gemini/maps-grounding` | Gemini Google Maps grounded healthcare facility search |
 | `POST` | `/api/gemini/extract-report` | Multimodal vision extraction fallback for scanned lab images/PDFs |
-| `WS` | `/ws/gemini-live` | Bi-directional live audio/voice session bridge (`gemini-3.8-live`) |
+| `WS` | `/ws/gemini-live` | Bi-directional live audio/voice session bridge (`gemini-2.5-flash-native-audio-preview-12-2025`) |
 
 ---
 
@@ -597,7 +598,7 @@ LabLens AI deliberately avoids letting an LLM decide whether a test result is hi
 
 ### 2. Optional Generative AI & Multimodal Capabilities
 - **Python Backend (`backend/app/services/chat/service.py`)**: Uses `google-genai` (`GEMINI_MODEL=gemini-2.5-flash`) when `GEMINI_API_KEY` is provided, falling back transparently to `USE_LOCAL_LLM_FALLBACK=true` structured explanations in English, Hindi, and Hinglish when offline or unconfigured.
-- **Node Gemini Sidecar (`server/geminiServer.mjs`)**: Uses `@google/genai` with transient error fallback across `gemini-4-hydrogen` → `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` for chat/extraction/Maps grounding and `gemini-3.8-live` over WebSocket for Live Voice Companion.
+- **Node Gemini Sidecar (`server/geminiServer.mjs`)**: Uses `@google/genai` with transient error fallback across `gemini-2.5-flash` → `gemini-2.5-flash-lite` for chat/extraction/Maps grounding and `gemini-2.5-flash-native-audio-preview-12-2025` over WebSocket for Live Voice Companion, protected by strict origin validation, `X-Sidecar-Secret` internal extraction auth, payload limits, and per-IP rate limiting.
 
 ### 3. Documented External Credential Limitations
 In local clones without paid/external API keys configured:

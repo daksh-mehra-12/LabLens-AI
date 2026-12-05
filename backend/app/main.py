@@ -1,12 +1,20 @@
 import os
+import logging
+import time
+import threading
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.core.config import settings
-from app.core.database import engine, Base, SessionLocal
+from app.core.database import engine, Base, SessionLocal, is_sqlite
 from app.core.security import get_password_hash
+
+logger = logging.getLogger("lablens.api")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 from app.models.models import (
     User, UserRole, Report, ReportParameter, QualityRadarEvaluation,
     PatientHealthProfile, FamilyMember, HealthReminder, HealthGoal, PrivacyMode, ReportStatus
@@ -113,13 +121,8 @@ def _seed_sample_report_for_user(db, owner_id: str, variant: str, file_name: str
     ))
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Create DB tables and ensure new columns exist
-    Base.metadata.create_all(bind=engine)
-    _ensure_sqlite_columns()
-
-    # Seed default accounts and rich demo history if empty
+def _seed_demo_workspace():
+    """Seeds demo accounts and synthetic sample clinical reports for local development."""
     db = SessionLocal()
     try:
         # Patient demo account
@@ -290,6 +293,28 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create DB tables and ensure SQLite legacy columns exist
+    Base.metadata.create_all(bind=engine)
+    if is_sqlite:
+        _ensure_sqlite_columns()
+
+    if settings.is_production:
+        if settings.has_insecure_default_secret:
+            logger.critical(
+                "SECRET_KEY env var was unset or insecure in production; an ephemeral random signing key was generated for this process."
+            )
+        if is_sqlite:
+            logger.warning(
+                "Running SQLite + local disk storage in production; configure PostgreSQL DATABASE_URL and persistent storage for durability across container restarts."
+            )
+
+    # Seed default accounts and rich demo history only in dev/demo mode (never auto-seed default credentials in production)
+    if settings.should_seed_demo_data:
+        _seed_demo_workspace()
+
     yield
 
 from fastapi import Request, HTTPException
@@ -297,12 +322,62 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+docs_enabled = settings.DEBUG or not settings.is_production
 app = FastAPI(
     title="LabLens API",
     description="Evidence-Based Laboratory Report Understanding Platform | Hackathon: AAYU 2026",
     version=settings.VERSION,
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url="/openapi.json" if docs_enabled else None,
     lifespan=lifespan
 )
+
+_rate_lock = threading.Lock()
+_rate_buckets: dict[str, deque[float]] = {}
+_MAX_RATE_BUCKETS = 10000
+
+def _resolve_client_ip(request: Request) -> str:
+    # Prefer Render/Cloudflare edge headers over spoofable left-most XFF entries
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return request.client.host if request.client else "unknown"
+
+def _rate_limit_rule(path: str, method: str) -> tuple[str, int, int] | None:
+    if method != "POST":
+        return None
+    if path.startswith("/api/v1/auth/") and any(
+        tag in path for tag in ("/login", "/register", "/forgot-password", "/reset-password", "/firebase", "/webauthn/login")
+    ):
+        return ("auth", 25, 60)
+    if path in ("/api/upload", "/api/v1/upload", "/api/v1/reports/upload"):
+        return ("upload", 20, 60)
+    if path == "/api/v1/chat":
+        return ("chat", 30, 60)
+    return None
+
+def _is_rate_limited(bucket_key: str, limit: int, window_seconds: int) -> bool:
+    now = time.monotonic()
+    with _rate_lock:
+        if len(_rate_buckets) >= _MAX_RATE_BUCKETS and bucket_key not in _rate_buckets:
+            _rate_buckets.clear()
+        dq = _rate_buckets.get(bucket_key)
+        if dq is None:
+            dq = deque()
+            _rate_buckets[bucket_key] = dq
+        cutoff = now - window_seconds
+        while dq and dq[0] <= cutoff:
+            dq.popleft()
+        if len(dq) >= limit:
+            return True
+        dq.append(now)
+        return False
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -355,7 +430,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    err_msg = f"Internal server error: {str(exc)}"
+    logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
+    err_msg = (
+        f"Internal server error: {str(exc)}"
+        if settings.DEBUG
+        else "Internal server error. Please try again later."
+    )
     return JSONResponse(
         status_code=500,
         content={
@@ -372,9 +452,31 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 @app.middleware("http")
 async def ensure_api_json_middleware(request: Request, call_next):
-    """Guarantees that every request under /api returns clean JSON and never raw HTML/DOCTYPE strings."""
+    """Applies security headers, route rate limits, and clean JSON error responses on /api routes."""
     try:
+        if not os.environ.get("PYTEST_CURRENT_TEST") and settings.ENVIRONMENT.strip().lower() != "test":
+            rule = _rate_limit_rule(request.url.path, request.method.upper())
+            if rule:
+                scope, limit, window = rule
+                ip = _resolve_client_ip(request)
+                if _is_rate_limited(f"{scope}:{ip}", limit, window):
+                    return JSONResponse(
+                        status_code=429,
+                        headers={"Retry-After": str(window)},
+                        content={
+                            "status": "error",
+                            "message": "Too many requests. Please wait a minute and retry.",
+                            "success": False,
+                            "error": "Too many requests. Please wait a minute and retry.",
+                            "detail": "Too many requests. Please wait a minute and retry.",
+                            "status_code": 429,
+                            "path": request.url.path,
+                        },
+                    )
         response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         if request.url.path.startswith("/api"):
             content_type = response.headers.get("content-type", "").lower()
             if "text/html" in content_type:
@@ -393,7 +495,8 @@ async def ensure_api_json_middleware(request: Request, call_next):
                 )
         return response
     except Exception as exc:
-        err_msg = str(exc) or "Internal server error"
+        logger.exception("Middleware error on %s %s", request.method, request.url.path)
+        err_msg = (str(exc) or "Internal server error") if settings.DEBUG else "Internal server error"
         return JSONResponse(
             status_code=500,
             content={
@@ -408,11 +511,11 @@ async def ensure_api_json_middleware(request: Request, call_next):
         )
 
 
-# CORS
+# CORS strictly restricted to configured origins and LabLens Vercel frontend deployments
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
-    allow_origin_regex=r"^https://.*\.vercel\.app$",
+    allow_origin_regex=r"^https://lablens-ai-frontend(?:-[a-zA-Z0-9-]+)?\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -448,6 +551,9 @@ def health_check():
         "service": "LabLens Backend",
         "version": settings.VERSION,
         "environment": settings.ENVIRONMENT,
+        "database_backend": "sqlite" if is_sqlite else "postgresql",
+        "storage_persistent": not is_sqlite,
+        "firebase_auth_configured": bool(settings.firebase_project_ids),
         "principles": "AI explains. Deterministic rules classify. Doctors diagnose."
     }
 

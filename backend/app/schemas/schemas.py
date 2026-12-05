@@ -35,6 +35,9 @@ class ResetPasswordRequest(BaseModel):
     token: Optional[str] = None
     new_password: str = Field(min_length=6)
 
+class FirebaseAuthRequest(BaseModel):
+    id_token: str = Field(min_length=20, max_length=16384)
+
 class WebAuthnRegisterVerifyRequest(BaseModel):
     credential_id: str = Field(min_length=4, max_length=512)
     client_data_json: str = Field(min_length=8)
