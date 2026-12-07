@@ -32,19 +32,20 @@ test('Dirty Dozen #1-#5: PII isolation, email_verified gate, and no blanket read
   assert.match(rules, /data\.keys\(\)\.hasOnly\(/);
 });
 
-test('Dirty Dozen #6-#12: ID validation, string size bounds, server timestamps, terminal state lock, and validation helpers on every update', () => {
+test('Dirty Dozen #6-#12: ID validation, array guarding, server timestamps, terminal state lock, and complete blueprint coverage', () => {
   const rules = fs.readFileSync(rulesPath, 'utf-8');
   assert.match(rules, /function isValidId\(id\)/);
   assert.match(rules, /incoming\(\)\.createdAt == request\.time/);
   assert.match(rules, /incoming\(\)\.updatedAt == request\.time/);
   assert.match(rules, /existing\(\)\.status != 'acknowledged'/);
   assert.match(rules, /incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(/);
+  assert.match(rules, /data\.parameters is list && data\.parameters\.size\(\) <= 100/);
   assert.match(rules, /allow list: if isSignedIn\(\) && resource\.data\.userId == request\.auth\.uid;/);
 
-  // Ensure every collection in firebase-blueprint.json has a match block in firestore.rules
+  // Ensure every collection in firebase-blueprint.json (all 6) has a match block in firestore.rules
   const blueprint = JSON.parse(fs.readFileSync(blueprintPath, 'utf-8'));
   const collections = Object.keys(blueprint.firestore || {});
-  assert.ok(collections.length >= 3);
+  assert.equal(collections.length, 6, 'Expected all 6 Firestore collections in blueprint');
   for (const colPath of collections) {
     assert.ok(
       rules.includes(`match ${colPath}`),

@@ -14,21 +14,21 @@ export const QualityRadarModal: React.FC<QualityRadarModalProps> = ({ data, onCl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-xl max-h-[90vh] bg-white border border-[#A5BEB0] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-xl max-h-[90vh] bg-[#141417]/90 border border-white/[0.11] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-[#A5BEB0]/40 bg-[#E5EEE6]/50">
+        <div className="flex items-center justify-between p-6 border-b border-white/[0.08] bg-white/[0.04]">
           <div>
             <div className="flex items-center gap-2">
-              <Radar className="w-5 h-5 text-[#204D3B]" />
-              <h3 className="text-lg font-bold text-[#25292B]">Report Quality Radar™</h3>
+              <Radar className="w-5 h-5 text-zinc-300" />
+              <h3 className="text-lg font-bold text-white">Report Quality Radar™</h3>
             </div>
-            <p className="text-xs text-[#52635B] mt-0.5">
+            <p className="text-xs text-zinc-400 mt-0.5">
               Document Readability, Extraction Completeness & OCR Readiness
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#52635B] hover:text-[#25292B] hover:bg-black/5 transition-colors"
+            className="p-1.5 rounded-xl text-zinc-400 hover:text-white hover:bg-black/5 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -37,24 +37,24 @@ export const QualityRadarModal: React.FC<QualityRadarModalProps> = ({ data, onCl
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-6">
           {/* Readability Scorecard */}
-          <div className="p-5 rounded-2xl bg-[#E5EEE6]/50 border border-[#A5BEB0]/60 flex items-center justify-between gap-4">
+          <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/[0.10] flex items-center justify-between gap-4">
             <div>
-              <span className="text-xs text-[#52635B] font-semibold block mb-1">Extraction Readiness Score</span>
+              <span className="text-xs text-zinc-400 font-semibold block mb-1">Extraction Readiness Score</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-[#25292B] font-mono">{scorePct}%</span>
+                <span className="text-3xl font-extrabold text-white font-mono">{scorePct}%</span>
                 <span
                   className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                     data.status === 'Readable'
-                      ? 'bg-[#204D3B]/10 border-[#204D3B]/30 text-[#204D3B]'
+                      ? 'bg-white/[0.06] border-white/[0.14] text-zinc-300'
                       : data.status === 'Needs Review'
-                      ? 'bg-amber-100 border-amber-300 text-amber-800'
-                      : 'bg-rose-100 border-rose-300 text-rose-800'
+                      ? 'bg-amber-500/15 border-amber-400/30 text-amber-300'
+                      : 'bg-rose-500/15 border-rose-400/30 text-rose-300'
                   }`}
                 >
                   Status: {data.status}
                 </span>
               </div>
-              <p className="text-xs text-[#52635B] mt-2 font-medium">{data.summary_message}</p>
+              <p className="text-xs text-zinc-400 mt-2 font-medium">{data.summary_message}</p>
             </div>
 
             {/* Circular Progress Ring */}
@@ -68,7 +68,7 @@ export const QualityRadarModal: React.FC<QualityRadarModalProps> = ({ data, onCl
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                 />
                 <path
-                  className={scorePct >= 80 ? 'text-[#204D3B]' : scorePct >= 50 ? 'text-amber-500' : 'text-rose-500'}
+                  className={scorePct >= 80 ? 'text-zinc-300' : scorePct >= 50 ? 'text-amber-500' : 'text-rose-500'}
                   strokeDasharray={`${scorePct}, 100`}
                   strokeWidth="3.5"
                   strokeLinecap="round"
@@ -77,23 +77,23 @@ export const QualityRadarModal: React.FC<QualityRadarModalProps> = ({ data, onCl
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                 />
               </svg>
-              <FileCheck className="w-6 h-6 text-[#204D3B] absolute" />
+              <FileCheck className="w-6 h-6 text-zinc-300 absolute" />
             </div>
           </div>
 
           {/* Important Notice */}
-          <div className="p-3.5 rounded-xl bg-[#E5EEE6]/40 border border-[#A5BEB0]/50 text-[11px] text-[#52635B] leading-relaxed">
-            <span className="font-bold text-[#25292B]">Important Technical Scope:</span> The Report Quality Radar measures document scan legibility, missing units, ambiguous decimals, and OCR extraction fidelity. It explicitly DOES NOT measure clinical patient health or disease risk.
+          <div className="p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.09] text-[11px] text-zinc-400 leading-relaxed">
+            <span className="font-bold text-white">Important Technical Scope:</span> The Report Quality Radar measures document scan legibility, missing units, ambiguous decimals, and OCR extraction fidelity. It explicitly DOES NOT measure clinical patient health or disease risk.
           </div>
 
           {/* Specific Findings List */}
           <div>
-            <h4 className="text-xs font-bold text-[#25292B] uppercase tracking-wider mb-3 font-mono">
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3 font-mono">
               Evaluated Heuristic Checks ({data.findings?.length || 0})
             </h4>
 
             {data.findings?.length === 0 ? (
-              <div className="p-4 rounded-xl bg-[#204D3B]/10 border border-[#204D3B]/20 text-[#204D3B] text-xs flex items-center gap-2 font-bold">
+              <div className="p-4 rounded-xl bg-white/[0.06] border border-white/[0.18]/20 text-zinc-300 text-xs flex items-center gap-2 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>All checks passed! Document format and parameters are fully verified.</span>
               </div>
@@ -102,36 +102,36 @@ export const QualityRadarModal: React.FC<QualityRadarModalProps> = ({ data, onCl
                 {data.findings.map((f, i) => (
                   <div
                     key={i}
-                    className="p-4 rounded-xl bg-white border border-[#A5BEB0]/60 shadow-xs space-y-2 text-xs"
+                    className="p-4 rounded-xl bg-[#141417]/90 border border-white/[0.10] shadow-xs space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 font-bold text-[#25292B]">
+                      <div className="flex items-center gap-2 font-bold text-white">
                         {f.severity === 'critical' ? (
                           <AlertTriangle className="w-4 h-4 text-rose-500" />
                         ) : f.severity === 'warning' ? (
                           <AlertCircle className="w-4 h-4 text-amber-500" />
                         ) : (
-                          <Info className="w-4 h-4 text-[#204D3B]" />
+                          <Info className="w-4 h-4 text-zinc-300" />
                         )}
                         <span>{f.check.replace(/_/g, ' ')}</span>
                       </div>
                       <span
                         className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
                           f.severity === 'critical'
-                            ? 'bg-rose-100 text-rose-800'
+                            ? 'bg-rose-500/15 text-rose-300'
                             : f.severity === 'warning'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-[#204D3B]/10 text-[#204D3B]'
+                            ? 'bg-amber-500/15 text-amber-300'
+                            : 'bg-white/[0.06] text-zinc-300'
                         }`}
                       >
                         {f.severity}
                       </span>
                     </div>
 
-                    <p className="text-[#52635B] text-xs">{f.message}</p>
+                    <p className="text-zinc-400 text-xs">{f.message}</p>
 
-                    <div className="p-2 rounded-lg bg-[#E5EEE6]/50 border border-[#A5BEB0]/40 text-[11px] text-[#25292B] flex items-start gap-1.5">
-                      <span className="font-bold text-[#204D3B] shrink-0">Remedy:</span>
+                    <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] text-white flex items-start gap-1.5">
+                      <span className="font-bold text-zinc-300 shrink-0">Remedy:</span>
                       <span>{f.remediation}</span>
                     </div>
                   </div>

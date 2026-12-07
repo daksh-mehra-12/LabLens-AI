@@ -1,4 +1,4 @@
-from typing import Dict, Any
+from typing import Dict, Any, List
 from app.models.models import ReportParameter, Report
 from app.services.knowledge.service import MedicalKnowledgeService
 

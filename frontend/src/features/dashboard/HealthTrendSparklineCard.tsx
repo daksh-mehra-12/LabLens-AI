@@ -21,6 +21,13 @@ import {
 } from 'recharts';
 import { Report } from '../../types';
 import {
+  auth,
+  subscribeFirebaseAuth,
+  listVitalReadingsFromCloud,
+  saveVitalReadingInCloud,
+  deleteVitalReadingInCloud,
+} from '../../lib/firebase';
+import {
   VitalMetric,
   VitalReading,
   extractVitalsFromReports,
@@ -40,19 +47,19 @@ const SparklineTooltip = ({ active, payload, metric }: any) => {
   const point = payload[0]?.payload;
   if (!point) return null;
   return (
-    <div className="bg-[#0C1F1C] border border-teal-400/30 rounded-xl px-3 py-2 text-xs shadow-lg text-white">
-      <div className="text-[10px] font-mono text-teal-200 mb-0.5">{point.date}</div>
+    <div className="bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs shadow-xl text-white">
+      <div className="text-[10px] font-mono text-zinc-400 mb-0.5">{point.date}</div>
       {metric === 'weight' ? (
-        <div className="font-bold font-mono tabular-nums text-teal-300">
+        <div className="font-semibold font-mono tabular-nums text-zinc-200">
           {point.weightKg} kg
         </div>
       ) : (
         <div className="space-y-0.5 font-mono tabular-nums">
-          <div className="font-bold text-rose-300">Systolic: {point.systolic} mmHg</div>
-          <div className="font-bold text-teal-300">Diastolic: {point.diastolic} mmHg</div>
+          <div className="font-semibold text-rose-300">Systolic: {point.systolic} mmHg</div>
+          <div className="font-semibold text-zinc-200">Diastolic: {point.diastolic} mmHg</div>
         </div>
       )}
-      {point.note && <div className="text-[10px] text-slate-300 mt-1">{point.note}</div>}
+      {point.note && <div className="text-[10px] text-zinc-300 mt-1">{point.note}</div>}
     </div>
   );
 };
@@ -83,6 +90,15 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
   const [noteInput, setNoteInput] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
+  const [fbUid, setFbUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth((user) => {
+      setFbUid(user?.uid || null);
+    });
+    return () => unsub();
+  }, []);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -96,6 +112,34 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
       setManualReadings([]);
     }
   }, [storageKey]);
+
+  // Hydrate vitals from Firebase Firestore when signed in with Google
+  useEffect(() => {
+    if (!fbUid) return;
+    let cancelled = false;
+    listVitalReadingsFromCloud(fbUid)
+      .then((cloudReadings) => {
+        if (cancelled || cloudReadings.length === 0) return;
+        setManualReadings((prev) => {
+          const byId = new Map<string, VitalReading>();
+          for (const item of prev) byId.set(item.id, item);
+          for (const item of cloudReadings) byId.set(item.id, item);
+          const merged = Array.from(byId.values());
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(merged));
+          } catch {
+            // ignore storage errors
+          }
+          return merged;
+        });
+      })
+      .catch(() => {
+        // non-blocking cloud hydration
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fbUid, storageKey]);
 
   const persistManualReadings = (next: VitalReading[]) => {
     setManualReadings(next);
@@ -146,6 +190,9 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
     };
 
     persistManualReadings([...manualReadings, newEntry]);
+    if (fbUid) {
+      void saveVitalReadingInCloud(fbUid, newEntry).catch(() => {});
+    }
     setWeightInput('');
     setSysInput('');
     setDiaInput('');
@@ -155,42 +202,51 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
 
   const handleDeleteReading = (id: string) => {
     persistManualReadings(manualReadings.filter((r) => r.id !== id));
+    if (fbUid) {
+      void deleteVitalReadingInCloud(fbUid, id).catch(() => {});
+    }
   };
 
-  const statusBadgeClass =
+  const statusTextClass =
     summary.statusTone === 'emerald'
-      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      ? 'text-emerald-400'
       : summary.statusTone === 'amber'
-      ? 'bg-amber-50 text-amber-800 border-amber-200'
+      ? 'text-amber-400'
       : summary.statusTone === 'rose'
-      ? 'bg-rose-50 text-rose-800 border-rose-200'
-      : 'bg-slate-100 text-slate-600 border-slate-200';
+      ? 'text-rose-400'
+      : 'text-zinc-400';
+
+  const statusDotClass =
+    summary.statusTone === 'emerald'
+      ? 'bg-emerald-400'
+      : summary.statusTone === 'amber'
+      ? 'bg-amber-400'
+      : summary.statusTone === 'rose'
+      ? 'bg-rose-400'
+      : 'bg-slate-500';
 
   return (
     <section
       aria-label="Health Trend 30-Day Sparkline"
       data-testid="health-trend-sparkline-card"
-      className="p-5 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs space-y-4"
+      className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] space-y-5"
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#EAF4F0] border border-[#C6DBD3] flex items-center justify-center text-[#0F5C4D] shrink-0">
-            <Activity className="w-4 h-4" />
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Activity className="w-4 h-4 text-zinc-300 shrink-0" />
+            <h3 className="text-[15px] font-semibold text-white tracking-[-0.015em]">
+              Health Trend
+            </h3>
+            <span className="text-zinc-600">·</span>
+            <span className="text-xs font-medium text-zinc-400">
+              Last 30 Days
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-extrabold text-[#11221E] tracking-tight">
-                Health Trend
-              </h3>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#F2F7F5] border border-[#D3E2DC] text-[#4C625B]">
-                Last 30 Days
-              </span>
-            </div>
-            <p className="text-[11px] text-[#4C625B]">
-              Genuine daily vital sparkline from your logged readings and uploaded reports.
-            </p>
-          </div>
+          <p className="text-xs text-zinc-400 mt-1">
+            Daily vital sparkline from logged measurements and uploaded laboratory reports.
+          </p>
         </div>
 
         {/* Metric Switcher + Log Button */}
@@ -198,7 +254,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
           <div
             role="tablist"
             aria-label="Select health trend metric"
-            className="inline-flex items-center rounded-xl bg-[#F2F7F5] border border-[#D3E2DC] p-0.5"
+            className="inline-flex items-center rounded-xl bg-white/[0.04] border border-white/[0.08] p-0.5"
           >
             <button
               type="button"
@@ -208,10 +264,10 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                 setMetric('blood_pressure');
                 setFormError(null);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium transition-all cursor-pointer ${
                 metric === 'blood_pressure'
-                  ? 'bg-[#0F5C4D] text-white shadow-2xs'
-                  : 'text-[#4C625B] hover:text-[#11221E]'
+                  ? 'bg-white/[0.13] text-white shadow-[0_2px_10px_rgba(0,0,0,0.3)]'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
               <HeartPulse className="w-3.5 h-3.5" />
@@ -225,10 +281,10 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                 setMetric('weight');
                 setFormError(null);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-medium transition-all cursor-pointer ${
                 metric === 'weight'
-                  ? 'bg-[#0F5C4D] text-white shadow-2xs'
-                  : 'text-[#4C625B] hover:text-[#11221E]'
+                  ? 'bg-white/[0.13] text-white shadow-[0_2px_10px_rgba(0,0,0,0.3)]'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Scale className="w-3.5 h-3.5" />
@@ -242,7 +298,11 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
               setShowAddForm((prev) => !prev);
               setFormError(null);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EAF4F0] hover:bg-[#D8EBE3] border border-[#B5D6C9] text-[#0F5C4D] text-xs font-bold transition-colors cursor-pointer"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+              showAddForm
+                ? 'bg-white/[0.12] border-white/[0.18] text-white'
+                : 'bg-white/[0.05] hover:bg-white/[0.10] border-white/[0.11] text-zinc-100'
+            }`}
           >
             {showAddForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
             <span>{showAddForm ? 'Close' : 'Log Reading'}</span>
@@ -254,13 +314,13 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
       {showAddForm && (
         <form
           onSubmit={handleSaveReading}
-          className="p-4 rounded-xl bg-[#F6FAF8] border border-[#C6DBD3] space-y-3"
+          className="p-4 rounded-xl bg-[#0F0F11]/90 border border-white/[0.09] space-y-3"
         >
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label
                 htmlFor="vital-date-input"
-                className="block text-[11px] font-bold text-[#11221E] mb-1"
+                className="block text-[11px] font-medium text-zinc-300 mb-1"
               >
                 Date
               </label>
@@ -271,7 +331,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                 required
                 value={inputDate}
                 onChange={(e) => setInputDate(e.target.value)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs text-[#11221E] font-mono focus:outline-none focus:border-[#0F5C4D]"
+                className="px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.11] text-xs text-white font-mono focus:outline-none focus:border-zinc-400/70"
               />
             </div>
 
@@ -279,7 +339,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
               <div>
                 <label
                   htmlFor="vital-weight-input"
-                  className="block text-[11px] font-bold text-[#11221E] mb-1"
+                  className="block text-[11px] font-medium text-zinc-300 mb-1"
                 >
                   Weight (kg)
                 </label>
@@ -293,7 +353,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                   placeholder="e.g. 72.4"
                   value={weightInput}
                   onChange={(e) => setWeightInput(e.target.value)}
-                  className="w-32 px-3 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs text-[#11221E] font-mono focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-32 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.11] text-xs text-white placeholder:text-zinc-500 font-mono focus:outline-none focus:border-zinc-400/70"
                 />
               </div>
             ) : (
@@ -301,7 +361,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                 <div>
                   <label
                     htmlFor="vital-sys-input"
-                    className="block text-[11px] font-bold text-[#11221E] mb-1"
+                    className="block text-[11px] font-medium text-zinc-300 mb-1"
                   >
                     Systolic (mmHg)
                   </label>
@@ -314,13 +374,13 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                     placeholder="e.g. 120"
                     value={sysInput}
                     onChange={(e) => setSysInput(e.target.value)}
-                    className="w-28 px-3 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs text-[#11221E] font-mono focus:outline-none focus:border-[#0F5C4D]"
+                    className="w-28 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.11] text-xs text-white placeholder:text-zinc-500 font-mono focus:outline-none focus:border-zinc-400/70"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="vital-dia-input"
-                    className="block text-[11px] font-bold text-[#11221E] mb-1"
+                    className="block text-[11px] font-medium text-zinc-300 mb-1"
                   >
                     Diastolic (mmHg)
                   </label>
@@ -333,7 +393,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                     placeholder="e.g. 78"
                     value={diaInput}
                     onChange={(e) => setDiaInput(e.target.value)}
-                    className="w-28 px-3 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs text-[#11221E] font-mono focus:outline-none focus:border-[#0F5C4D]"
+                    className="w-28 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.11] text-xs text-white placeholder:text-zinc-500 font-mono focus:outline-none focus:border-zinc-400/70"
                   />
                 </div>
               </>
@@ -342,7 +402,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
             <div className="flex-1 min-w-[160px]">
               <label
                 htmlFor="vital-note-input"
-                className="block text-[11px] font-bold text-[#11221E] mb-1"
+                className="block text-[11px] font-medium text-zinc-300 mb-1"
               >
                 Optional Note
               </label>
@@ -353,20 +413,20 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                 placeholder="e.g. Morning before breakfast"
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs text-[#11221E] focus:outline-none focus:border-[#0F5C4D]"
+                className="w-full px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.11] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-zinc-400/70"
               />
             </div>
 
             <button
               type="submit"
-              className="px-4 py-1.5 rounded-lg bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-white hover:bg-white text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
             >
               Save Reading
             </button>
           </div>
 
           {formError && (
-            <p role="alert" className="text-xs text-rose-700 font-semibold">
+            <p role="alert" className="text-xs text-rose-400 font-medium">
               {formError}
             </p>
           )}
@@ -374,41 +434,45 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
       )}
 
       {/* Main Sparkline + KPI Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
         {/* Left: Latest Metric Summary */}
         <div className="md:col-span-4 space-y-2">
           <div className="flex items-baseline gap-2.5 flex-wrap">
-            <span className="text-2xl font-black text-[#11221E] font-mono tabular-nums">
+            <span className="text-3xl font-semibold text-white font-mono tabular-nums tracking-tight">
               {summary.latestDisplay}
             </span>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${statusBadgeClass}`}>
-              {summary.statusLabel}
-            </span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-[#4C625B] flex-wrap">
-            {summary.deltaDisplay && (
-              <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#0F5C4D]">
-                {summary.deltaDirection === 'up' ? (
-                  <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
-                ) : summary.deltaDirection === 'down' ? (
-                  <TrendingDown className="w-3.5 h-3.5 text-emerald-700" />
-                ) : (
-                  <Minus className="w-3.5 h-3.5 text-slate-500" />
-                )}
-                {summary.deltaDisplay}
-              </span>
-            )}
-            {summary.rangeDisplay && (
-              <span className="text-[11px] font-mono text-[#627972]">
-                · {summary.rangeDisplay}
-              </span>
-            )}
+          <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusTextClass}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+            <span>{summary.statusLabel}</span>
           </div>
+
+          {(summary.deltaDisplay || summary.rangeDisplay) && (
+            <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap pt-0.5">
+              {summary.deltaDisplay && (
+                <span className="inline-flex items-center gap-1 font-mono font-medium text-zinc-200">
+                  {summary.deltaDirection === 'up' ? (
+                    <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
+                  ) : summary.deltaDirection === 'down' ? (
+                    <TrendingDown className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Minus className="w-3.5 h-3.5 text-zinc-500" />
+                  )}
+                  {summary.deltaDisplay}
+                </span>
+              )}
+              {summary.rangeDisplay && (
+                <span className="text-[11px] font-mono text-zinc-500">
+                  · {summary.rangeDisplay}
+                </span>
+              )}
+            </div>
+          )}
 
           {summary.latestDate && (
-            <div className="text-[11px] text-[#627972] font-mono">
-              Latest entry: {summary.latestDate} ({summary.count} reading{summary.count === 1 ? '' : 's'})
+            <div className="text-[11px] text-zinc-500 font-mono">
+              Latest: {summary.latestDate} · {summary.count} reading{summary.count === 1 ? '' : 's'}
             </div>
           )}
         </div>
@@ -416,23 +480,23 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
         {/* Right: Recharts 30-Day Sparkline */}
         <div className="md:col-span-8">
           {sparklinePoints.length === 0 ? (
-            <div className="h-[104px] rounded-xl bg-[#F7FAF8] border border-dashed border-[#C6DBD3] flex flex-col items-center justify-center text-center px-4">
-              <p className="text-xs font-semibold text-[#11221E]">
+            <div className="h-[108px] rounded-xl bg-[#0F0F11]/80 border border-dashed border-white/[0.12] flex flex-col items-center justify-center text-center px-5">
+              <p className="text-xs font-medium text-zinc-300">
                 No {metric === 'weight' ? 'weight' : 'blood pressure'} readings recorded in the last 30 days.
               </p>
-              <p className="text-[11px] text-[#526962] mt-0.5">
-                Click <span className="font-bold text-[#0F5C4D]">Log Reading</span> to record your real measurements and visualize your 30-day sparkline.
+              <p className="text-[11.5px] text-zinc-500 mt-1">
+                Select <span className="font-semibold text-white">Log Reading</span> to record your measurements and plot your 30-day trend.
               </p>
             </div>
           ) : (
-            <div className="h-[112px] w-full rounded-xl bg-[#F8FBFA] border border-[#E2EEE9] px-2 pt-2 pb-1">
+            <div className="h-[116px] w-full rounded-xl bg-[#0F0F11]/85 border border-white/[0.08] px-2 pt-2.5 pb-1">
               <ResponsiveContainer width="100%" height="100%">
                 {metric === 'weight' ? (
                   <AreaChart data={sparklinePoints} margin={{ top: 8, right: 12, left: 12, bottom: 4 }}>
                     <defs>
                       <linearGradient id="weightSparkGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0F5C4D" stopOpacity={0.32} />
-                        <stop offset="100%" stopColor="#0F5C4D" stopOpacity={0.02} />
+                        <stop offset="0%" stopColor="#E4E4E7" stopOpacity={0.24} />
+                        <stop offset="100%" stopColor="#E4E4E7" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <YAxis hide domain={['dataMin - 1', 'dataMax + 1']} />
@@ -440,11 +504,12 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                     <Area
                       type="monotone"
                       dataKey="weightKg"
-                      stroke="#0F5C4D"
-                      strokeWidth={2.5}
+                      stroke="#E4E4E7"
+                      strokeWidth={2.2}
                       fill="url(#weightSparkGrad)"
-                      dot={{ r: 3.5, fill: '#0F5C4D', strokeWidth: 0 }}
-                      activeDot={{ r: 5, fill: '#0F5C4D', stroke: '#ffffff', strokeWidth: 2 }}
+                      isAnimationActive={false}
+                      dot={{ r: 3, fill: '#E4E4E7', strokeWidth: 0 }}
+                      activeDot={{ r: 5, fill: '#E4E4E7', stroke: '#0A0A0B', strokeWidth: 2 }}
                     />
                   </AreaChart>
                 ) : (
@@ -455,20 +520,22 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                       type="monotone"
                       dataKey="systolic"
                       name="Systolic"
-                      stroke="#D9485F"
-                      strokeWidth={2.4}
-                      dot={{ r: 3.5, fill: '#D9485F', strokeWidth: 0 }}
-                      activeDot={{ r: 5, fill: '#D9485F', stroke: '#ffffff', strokeWidth: 2 }}
+                      stroke="#F87171"
+                      strokeWidth={2.2}
+                      isAnimationActive={false}
+                      dot={{ r: 3, fill: '#F87171', strokeWidth: 0 }}
+                      activeDot={{ r: 5, fill: '#F87171', stroke: '#0A0A0B', strokeWidth: 2 }}
                     />
                     <Line
                       type="monotone"
                       dataKey="diastolic"
                       name="Diastolic"
-                      stroke="#0F5C4D"
-                      strokeWidth={2.2}
-                      strokeDasharray="4 2"
-                      dot={{ r: 3, fill: '#0F5C4D', strokeWidth: 0 }}
-                      activeDot={{ r: 4.5, fill: '#0F5C4D', stroke: '#ffffff', strokeWidth: 2 }}
+                      stroke="#93C5FD"
+                      strokeWidth={2}
+                      strokeDasharray="4 3"
+                      isAnimationActive={false}
+                      dot={{ r: 2.5, fill: '#93C5FD', strokeWidth: 0 }}
+                      activeDot={{ r: 4.5, fill: '#93C5FD', stroke: '#0A0A0B', strokeWidth: 2 }}
                     />
                   </LineChart>
                 )}
@@ -480,17 +547,17 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
 
       {/* Compact Recent 30-Day Readings Strip (with Delete for manual entries) */}
       {sparklinePoints.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E6F0EC]">
-          <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#627972]">
-            Recent 30d:
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.07]">
+          <span className="text-[11px] font-medium text-zinc-500 mr-1">
+            Recent entries:
           </span>
           {sparklinePoints.slice(-5).reverse().map((pt) => (
             <div
               key={pt.id}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F5F9F7] border border-[#D8E7E1] text-[11px] font-mono text-[#11221E]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono text-white"
             >
-              <span className="text-[#526962]">{pt.shortDate}:</span>
-              <span className="font-bold">
+              <span className="text-zinc-400">{pt.shortDate}</span>
+              <span className="font-semibold tabular-nums">
                 {metric === 'weight' ? `${pt.weightKg} kg` : `${pt.systolic}/${pt.diastolic}`}
               </span>
               {pt.source === 'manual' && (
@@ -498,7 +565,7 @@ export const HealthTrendSparklineCard: React.FC<HealthTrendSparklineCardProps> =
                   type="button"
                   onClick={() => handleDeleteReading(pt.id)}
                   aria-label={`Delete reading from ${pt.date}`}
-                  className="text-[#789189] hover:text-rose-600 transition-colors cursor-pointer"
+                  className="text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>

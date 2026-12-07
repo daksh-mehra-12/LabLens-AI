@@ -31,7 +31,6 @@ import {
 import { Report } from '../../types';
 import { deriveHealthCareContext } from '../../utils/nearbyRecommendations';
 import { RichClinicalMessage } from '../../components/RichClinicalMessage';
-import { getGeminiHttpUrl } from '../../lib/gemini';
 
 interface NearbyHealthcareViewProps {
   reports?: Report[];
@@ -127,7 +126,7 @@ const HospitalMarkerPin: React.FC<HospitalMarkerPinProps> = ({
         zIndex={isSelected ? 40 : 10}
       >
         <Pin
-          background={isSelected ? '#0F5C4D' : '#0284C7'}
+          background={isSelected ? '#D4D4D8' : '#0EA5E9'}
           borderColor="#ffffff"
           glyphColor="#ffffff"
           scale={isSelected ? 1.2 : 1.0}
@@ -136,9 +135,9 @@ const HospitalMarkerPin: React.FC<HospitalMarkerPinProps> = ({
 
       {isSelected && marker && (
         <InfoWindow anchor={marker} onCloseClick={onCloseInfo}>
-          <div className="max-w-[240px] space-y-1.5 text-xs text-[#11221E] p-0.5">
-            <div className="font-extrabold text-sm leading-snug">{place.name}</div>
-            <div className="text-[11px] text-[#4C625B] leading-snug">{place.address}</div>
+          <div className="max-w-[240px] space-y-1.5 text-xs text-zinc-900 p-0.5">
+            <div className="font-extrabold text-sm leading-snug text-zinc-900">{place.name}</div>
+            <div className="text-[11px] text-zinc-600 leading-snug">{place.address}</div>
             <div className="flex items-center gap-2 text-[11px] font-mono">
               {place.rating !== null && (
                 <span className="inline-flex items-center gap-0.5 font-bold text-amber-700">
@@ -147,14 +146,14 @@ const HospitalMarkerPin: React.FC<HospitalMarkerPinProps> = ({
                 </span>
               )}
               {place.distanceKm !== null && (
-                <span className="font-bold text-[#0F5C4D]">{place.distanceKm} km</span>
+                <span className="font-bold text-teal-700">{place.distanceKm} km</span>
               )}
             </div>
             <a
               href={place.googleMapsUri}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 mt-1 px-2.5 py-1 rounded-lg bg-[#0F5C4D] text-white font-bold text-[11px]"
+              className="inline-flex items-center gap-1 mt-1 px-2.5 py-1 rounded-lg bg-zinc-900 text-white font-bold text-[11px]"
             >
               <span>Open in Google Maps</span>
               <ExternalLink className="w-3 h-3" />
@@ -450,20 +449,12 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
   const handleAskGeminiMaps = async (customQuery?: string) => {
     const q = (customQuery || mapsAiPrompt).trim();
     if (!q || mapsAiLoading) return;
-    const mapsUrl = getGeminiHttpUrl('/api/gemini/maps-grounding');
-    if (!mapsUrl) {
-      setMapsAiReply(
-        'Gemini Maps Care Finder requires the optional Gemini AI Sidecar service (`VITE_GEMINI_API_URL`) with `GEMINI_API_KEY` configured.'
-      );
-      return;
-    }
-
     setMapsAiLoading(true);
     setMapsAiReply(null);
     setMapsAiPlaces([]);
 
     try {
-      const res = await fetch(mapsUrl, {
+      const res = await fetch('/api/gemini/maps-grounding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -491,16 +482,16 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
   return (
     <div className="space-y-6 pb-12" data-testid="nearby-healthcare-view">
       {/* Header & Live Google Maps Controls */}
-      <div className="rounded-2xl bg-white border border-[#D3E2DC] p-6 sm:p-7 shadow-2xs space-y-5">
+      <div className="rounded-2xl bg-[#141417]/90 border border-white/[0.09] p-6 sm:p-7 shadow-2xs space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#0F5C4D] mb-1">
+            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300 mb-1">
               Live Google Maps Platform · Zero Pre-Default Hospitals
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#11221E] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               Nearby Hospitals, Clinics & Specialists
             </h1>
-            <p className="text-xs sm:text-sm text-[#4C625B] mt-1 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl leading-relaxed">
               Uses real-time Google Maps Places around your live GPS location or searched neighborhood — never pre-loaded fake hospital lists.
             </p>
           </div>
@@ -509,7 +500,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
             type="button"
             onClick={() => requestBrowserLocation(false)}
             disabled={geoStatus === 'requesting'}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap self-start lg:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap self-start lg:self-auto"
           >
             {geoStatus === 'requesting' ? (
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -530,7 +521,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
 
         {/* Active Location Confirmation */}
         {locationLabel && (
-          <div className="p-3 rounded-xl bg-[#EEF6F3] border border-[#C6DBD3] text-xs text-[#0F5C4D] flex flex-wrap items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-white/[0.05] border border-white/[0.10] text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
@@ -538,7 +529,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
               </span>
             </div>
             {centerCoords && (
-              <span className="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-[#C6DBD3] tabular-nums">
+              <span className="font-mono text-[11px] bg-[#141417]/90 px-2 py-0.5 rounded border border-white/[0.10] tabular-nums">
                 {centerCoords.lat.toFixed(4)}, {centerCoords.lng.toFixed(4)}
               </span>
             )}
@@ -546,8 +537,8 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
         )}
 
         {geoNotice && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-xl bg-amber-500/12 border border-amber-400/25 text-xs text-amber-200 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
             <span>{geoNotice}</span>
           </div>
         )}
@@ -555,14 +546,14 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
         {/* Search Input + Radius */}
         <form onSubmit={handleManualSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="md:col-span-6 relative">
-            <Search className="w-4 h-4 text-[#4C625B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               aria-label="Search city, area, or PIN code"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Enter your city, locality, or PIN code (e.g. Koramangala Bengaluru, Sector 18 Noida)…"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E] placeholder:text-[#637B73] focus:outline-none focus:border-[#0F5C4D] font-medium"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-zinc-400 font-medium"
             />
           </div>
 
@@ -581,7 +572,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
                 }
               }}
               aria-label="Search radius"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E] font-semibold focus:outline-none focus:border-[#0F5C4D]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white font-semibold focus:outline-none focus:border-zinc-400"
             >
               <option value={5000}>Within 5 km</option>
               <option value={10000}>Within 10 km</option>
@@ -594,7 +585,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
             <button
               type="submit"
               disabled={searchingPlaces || !searchQuery.trim()}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-55"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-55"
             >
               {searchingPlaces ? 'Searching Google Maps…' : 'Search Live Hospitals'}
             </button>
@@ -604,12 +595,12 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
         {/* Specialty Filter Pills */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-mono font-bold uppercase tracking-wider text-[#4C625B] flex items-center gap-1.5">
-              <Stethoscope className="w-3.5 h-3.5 text-[#0F5C4D]" />
+            <span className="font-mono font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <Stethoscope className="w-3.5 h-3.5 text-zinc-300" />
               Care Specialty Filter
             </span>
             {healthContext.hasFlaggedMarkers && (
-              <span className="text-[#0F5C4D] font-semibold">
+              <span className="text-zinc-300 font-semibold">
                 Matched to {healthContext.flaggedParameters.length} flagged marker(s) in your latest report
               </span>
             )}
@@ -624,8 +615,8 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
                   onClick={() => void handleSelectSpecialty(spec.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0F5C4D] text-white border-[#0F5C4D]'
-                      : 'bg-[#F6FAF7] hover:bg-[#E8F3EE] text-[#11221E] border-[#C6DBD3]'
+                      ? 'bg-[#232329] text-white border-white/[0.18]'
+                      : 'bg-white/[0.03] hover:bg-white/[0.08] text-white border-white/[0.10]'
                   }`}
                 >
                   {spec.label}
@@ -640,18 +631,18 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Live Interactive Google Map */}
         <div className="lg:col-span-6">
-          <div className="bg-white p-4 rounded-2xl border border-[#D3E2DC] shadow-2xs sticky top-20 space-y-3">
+          <div className="bg-[#141417]/90 p-4 rounded-2xl border border-white/[0.09] shadow-2xs sticky top-20 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#11221E] flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#0F5C4D]" />
+              <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-zinc-300" />
                 Interactive Google Maps View
               </span>
-              <span className="text-[10px] font-mono text-[#0F5C4D] bg-[#E8F3EE] px-2.5 py-0.5 rounded border border-[#C6DBD3] font-bold tabular-nums">
+              <span className="text-[10px] font-mono text-zinc-300 bg-white/[0.05] px-2.5 py-0.5 rounded border border-white/[0.10] font-bold tabular-nums">
                 {places.length} Live Result{places.length === 1 ? '' : 's'}
               </span>
             </div>
 
-            <div className="w-full h-[420px] rounded-xl overflow-hidden border border-[#C6DBD3] bg-[#EEF6F3]">
+            <div className="w-full h-[420px] rounded-xl overflow-hidden border border-white/[0.10] bg-white/[0.05]">
               <GoogleMap
                 mapId="DEMO_MAP_ID"
                 internalUsageAttributionIds={ATTRIBUTION_IDS}
@@ -680,19 +671,19 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
             </div>
 
             {selectedPlace && (
-              <div className="p-3.5 rounded-xl bg-[#F3F7F5] border border-[#D3E2DC] flex items-start justify-between gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09] flex items-start justify-between gap-3 text-xs">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase text-[#0F5C4D] font-bold">
+                  <div className="text-[10px] font-mono uppercase text-zinc-300 font-bold">
                     Selected Hospital {selectedPlace.distanceKm !== null ? `· ${selectedPlace.distanceKm} km away` : ''}
                   </div>
-                  <div className="font-bold text-[#11221E] text-sm truncate">{selectedPlace.name}</div>
-                  <div className="text-[11px] text-[#4C625B] truncate">{selectedPlace.address}</div>
+                  <div className="font-bold text-white text-sm truncate">{selectedPlace.name}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">{selectedPlace.address}</div>
                 </div>
                 <a
                   href={selectedPlace.googleMapsUri}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-[#0F5C4D] text-white font-bold text-[11px] flex items-center gap-1 shrink-0 hover:bg-[#0B463B]"
+                  className="px-3 py-1.5 rounded-lg bg-[#232329] text-white font-bold text-[11px] flex items-center gap-1 shrink-0 hover:bg-[#2C2C33]"
                 >
                   <Navigation className="w-3 h-3" />
                   <span>Directions</span>
@@ -705,28 +696,28 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
         {/* Live Google Places Hospital Cards */}
         <div className="lg:col-span-6 space-y-3.5">
           {searchError && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl bg-rose-500/12 border border-rose-400/25 text-xs text-rose-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <span>{searchError}</span>
             </div>
           )}
 
           {searchingPlaces ? (
-            <div className="p-12 rounded-2xl bg-white border border-[#D3E2DC] text-center space-y-2">
-              <Loader2 className="w-6 h-6 text-[#0F5C4D] animate-spin mx-auto" />
-              <div className="text-xs font-semibold text-[#11221E]">
+            <div className="p-12 rounded-2xl bg-[#141417]/90 border border-white/[0.09] text-center space-y-2">
+              <Loader2 className="w-6 h-6 text-zinc-300 animate-spin mx-auto" />
+              <div className="text-xs font-semibold text-white">
                 Querying live hospitals and clinics from Google Maps…
               </div>
             </div>
           ) : places.length === 0 ? (
-            <div className="p-10 rounded-2xl bg-white border border-[#D3E2DC] text-center space-y-3">
-              <Compass className="w-8 h-8 text-[#0F5C4D] mx-auto" />
-              <h3 className="text-sm font-bold text-[#11221E]">
+            <div className="p-10 rounded-2xl bg-[#141417]/90 border border-white/[0.09] text-center space-y-3">
+              <Compass className="w-8 h-8 text-zinc-300 mx-auto" />
+              <h3 className="text-sm font-bold text-white">
                 {centerCoords || searchQuery
                   ? 'No Hospitals Found in This Radius'
                   : 'Allow GPS or Enter Your Locality to Load Real Nearby Hospitals'}
               </h3>
-              <p className="text-xs text-[#4C625B] max-w-md mx-auto leading-relaxed">
+              <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
                 LabLens never shows pre-default fake hospital lists. Click <strong>Use My GPS Location</strong> or type your city / neighborhood / PIN code above to fetch real nearby hospitals live from Google Maps.
               </p>
             </div>
@@ -743,70 +734,70 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
                       map.setZoom(15);
                     }
                   }}
-                  className={`p-5 rounded-2xl bg-white border transition-all cursor-pointer ${
+                  className={`p-5 rounded-2xl bg-[#141417]/90 border transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-[#0F5C4D] ring-2 ring-[#0F5C4D]/15 shadow-sm'
-                      : 'border-[#D3E2DC] hover:border-[#0F5C4D] shadow-2xs'
+                      ? 'border-white/[0.18] ring-2 ring-white/15 shadow-sm'
+                      : 'border-white/[0.09] hover:border-white/[0.22] shadow-2xs'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E4EFEA]">
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/[0.10]">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded bg-[#EAF4F0] border border-[#C6DBD3] text-[#0F5C4D] text-[10px] font-mono font-bold">
+                        <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.10] text-zinc-300 text-[10px] font-mono font-bold">
                           {place.primaryType}
                         </span>
                         {place.isOpenNow !== null && (
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                               place.isOpenNow
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                : 'bg-rose-50 text-rose-800 border-rose-200'
+                                ? 'bg-emerald-500/12 text-emerald-300 border-emerald-400/25'
+                                : 'bg-rose-500/12 text-rose-300 border-rose-400/25'
                             }`}
                           >
                             {place.isOpenNow ? 'Open Now' : 'Closed'}
                           </span>
                         )}
                         {place.rating !== null && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
                             {place.rating.toFixed(1)}
                             {place.userRatingCount ? (
-                              <span className="text-[#4C625B] font-normal">
+                              <span className="text-zinc-400 font-normal">
                                 ({place.userRatingCount})
                               </span>
                             ) : null}
                           </span>
                         )}
                       </div>
-                      <h3 className="text-base font-bold text-[#11221E] mt-1.5 flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-[#0F5C4D] shrink-0" />
+                      <h3 className="text-base font-bold text-white mt-1.5 flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-zinc-300 shrink-0" />
                         <span className="truncate">{place.name}</span>
                       </h3>
-                      <p className="text-xs text-[#4C625B] mt-1">{place.address}</p>
+                      <p className="text-xs text-zinc-400 mt-1">{place.address}</p>
                     </div>
 
                     {place.distanceKm !== null && (
-                      <span className="inline-block px-3 py-1 rounded-xl bg-[#0F5C4D] text-white font-mono font-bold text-xs tabular-nums shrink-0">
+                      <span className="inline-block px-3 py-1 rounded-xl bg-[#232329] text-white font-mono font-bold text-xs tabular-nums shrink-0">
                         {place.distanceKm} km
                       </span>
                     )}
                   </div>
 
                   <div className="pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-3 text-[#4C625B]">
+                    <div className="flex flex-wrap items-center gap-3 text-zinc-400">
                       {place.phone && (
                         <a
                           href={`tel:${place.phone}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#11221E] font-semibold hover:text-[#0F5C4D]"
+                          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-white font-semibold hover:text-white"
                         >
-                          <Phone className="w-3.5 h-3.5 text-[#0F5C4D]" />
+                          <Phone className="w-3.5 h-3.5 text-zinc-300" />
                           {place.phone}
                         </a>
                       )}
                       {place.openHoursSummary && (
                         <span className="inline-flex items-center gap-1 text-[11px]">
-                          <Clock className="w-3.5 h-3.5 text-[#0F5C4D]" />
+                          <Clock className="w-3.5 h-3.5 text-zinc-300" />
                           {place.openHoursSummary}
                         </span>
                       )}
@@ -819,7 +810,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="px-3 py-1.5 rounded-lg bg-[#E8F3EE] hover:bg-[#D5E9E1] text-[#0F5C4D] border border-[#C6DBD3] font-semibold text-xs inline-flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] text-zinc-300 border border-white/[0.10] font-semibold text-xs inline-flex items-center gap-1"
                         >
                           <Globe className="w-3.5 h-3.5" />
                           <span>Website</span>
@@ -830,7 +821,7 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs inline-flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs inline-flex items-center gap-1.5"
                       >
                         <Navigation className="w-3.5 h-3.5" />
                         <span>Directions</span>
@@ -845,14 +836,14 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
       </div>
 
       {/* Gemini Maps Grounding Care Assistant */}
-      <div className="rounded-2xl bg-white border border-[#D3E2DC] p-5 sm:p-6 space-y-4 shadow-2xs">
+      <div className="rounded-2xl bg-[#141417]/90 border border-white/[0.09] p-5 sm:p-6 space-y-4 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#0F5C4D]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Gemini Google Maps Care Finder</span>
             </div>
-            <h2 className="text-base font-extrabold text-[#11221E] mt-0.5">
+            <h2 className="text-base font-extrabold text-white mt-0.5">
               Ask for Specialist Care Recommendations Near Your Location
             </h2>
           </div>
@@ -870,13 +861,13 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
               }
             }}
             placeholder="e.g. Best 24-hour multi-specialty hospitals or NABL pathology labs near me…"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-[#F6FAF7] border border-[#C6DBD3] text-xs text-[#11221E] focus:outline-none focus:border-[#0F5C4D]"
+            className="flex-1 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white focus:outline-none focus:border-zinc-400"
           />
           <button
             type="button"
             disabled={mapsAiLoading || !mapsAiPrompt.trim()}
             onClick={() => void handleAskGeminiMaps()}
-            className="px-4 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2 shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2 shrink-0"
           >
             {mapsAiLoading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -888,17 +879,17 @@ const NearbyPlacesInner: React.FC<NearbyPlacesInnerProps> = ({ reports, activeRe
         </div>
 
         {mapsAiReply && (
-          <div className="p-4 rounded-xl bg-[#F6FAF7] border border-[#D3E2DC] space-y-3 text-xs">
+          <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.09] space-y-3 text-xs">
             <RichClinicalMessage content={mapsAiReply} />
             {mapsAiPlaces.length > 0 && (
-              <div className="pt-2.5 border-t border-[#D3E2DC] flex flex-wrap gap-2">
+              <div className="pt-2.5 border-t border-white/[0.09] flex flex-wrap gap-2">
                 {mapsAiPlaces.map((p, idx) => (
                   <a
                     key={idx}
                     href={p.uri}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#EAF4F0] border border-[#C6DBD3] text-[#0F5C4D] font-bold text-[11px]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141417]/90 hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 font-bold text-[11px]"
                   >
                     <MapPin className="w-3 h-3" />
                     <span>{p.title}</span>
@@ -920,10 +911,10 @@ export const NearbyHealthcareView: React.FC<NearbyHealthcareViewProps> = ({
 }) => {
   if (!GOOGLE_MAPS_API_KEY) {
     return (
-      <div className="p-8 rounded-2xl bg-white border border-amber-300 text-center space-y-2 max-w-2xl mx-auto">
-        <AlertCircle className="w-8 h-8 text-amber-600 mx-auto" />
-        <h2 className="text-base font-bold text-[#11221E]">Google Maps API Key Not Configured</h2>
-        <p className="text-xs text-[#4C625B]">
+      <div className="p-8 rounded-2xl bg-[#141417]/90 border border-amber-400/30 text-center space-y-2 max-w-2xl mx-auto">
+        <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
+        <h2 className="text-base font-bold text-white">Google Maps API Key Not Configured</h2>
+        <p className="text-xs text-zinc-400">
           Set <code className="font-mono">VITE_GOOGLE_MAPS_API_KEY</code> in your environment to enable live nearby hospitals via Google Maps Platform.
         </p>
       </div>

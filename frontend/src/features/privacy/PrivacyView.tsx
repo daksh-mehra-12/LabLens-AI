@@ -14,6 +14,8 @@ import {
   Stethoscope,
   Calendar,
   Clock,
+  Cloud,
+  RefreshCw,
 } from 'lucide-react';
 import {
   User as UserType,
@@ -22,12 +24,25 @@ import {
   HealthReminder,
 } from '../../types';
 import { ApiClient } from '../../lib/api';
+import {
+  auth,
+  subscribeFirebaseAuth,
+  signInWithGoogle,
+  formatFirebaseAuthError,
+  listHealthRemindersFromCloud,
+  saveHealthReminderInCloud,
+  toggleHealthReminderInCloud,
+  deleteHealthReminderInCloud,
+  saveCloudReportInCloud,
+} from '../../lib/firebase';
 
 interface PrivacyViewProps {
   currentUser: UserType | null;
   onLogout: () => void;
   onFamilyUpdated?: () => Promise<void>;
   initialSubTab?: 'history' | 'family' | 'reminders' | 'privacy';
+  monitorEnabled?: boolean;
+  onToggleMonitor?: () => void;
 }
 
 function getDateOffsetIso(daysOffset: number): string {
@@ -61,6 +76,8 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
   currentUser,
   onFamilyUpdated,
   initialSubTab = 'history',
+  monitorEnabled = true,
+  onToggleMonitor,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'history' | 'family' | 'reminders' | 'privacy'>(initialSubTab);
 
@@ -74,9 +91,20 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [confirmPurge, setConfirmPurge] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fbUid, setFbUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+  const [fbEmail, setFbEmail] = useState<string | null>(() => auth.currentUser?.email || null);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
   const [notifPermission, setNotifPermission] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
+
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth((user) => {
+      setFbUid(user?.uid || null);
+      setFbEmail(user?.email || null);
+    });
+    return () => unsub();
+  }, []);
 
   // Profile form fields
   const [age, setAge] = useState<string>('34');
@@ -126,7 +154,20 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
       setMedicationsText(medsList.filter(Boolean).join(', '));
       setNotesText(profRes.medical_history_notes || '');
       setFamilyMembers(famRes);
-      setReminders(remRes);
+      let mergedReminders = remRes;
+      const activeUid = auth.currentUser?.uid;
+      if (activeUid) {
+        try {
+          const cloudReminders = await listHealthRemindersFromCloud(activeUid);
+          if (cloudReminders.length > 0) {
+            const seen = new Set(remRes.map((r) => r.id));
+            mergedReminders = [...remRes, ...cloudReminders.filter((cr) => !seen.has(cr.id))];
+          }
+        } catch {
+          // non-blocking cloud hydration
+        }
+      }
+      setReminders(mergedReminders);
     } catch {
       // ignore if guest
     }
@@ -134,7 +175,7 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [fbUid]);
 
   const showToast = (msg: string) => {
     setStatusBanner(msg);
@@ -281,6 +322,9 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
         notes: remNotes.trim() || undefined,
       });
       setReminders((prev) => [...prev, created]);
+      if (fbUid) {
+        void saveHealthReminderInCloud(fbUid, created).catch(() => {});
+      }
       setRemTitle('');
       setRemNotes('');
       setRemDate(getDateOffsetIso(7));
@@ -291,21 +335,70 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
   };
 
   const handleToggleReminder = async (rem: HealthReminder) => {
+    const nextCompleted = !rem.is_completed;
     try {
-      const updated = await ApiClient.updateReminder(rem.id, { is_completed: !rem.is_completed });
+      const updated = await ApiClient.updateReminder(rem.id, { is_completed: nextCompleted });
       setReminders((prev) => prev.map((r) => (r.id === rem.id ? updated : r)));
+      if (fbUid) {
+        void toggleHealthReminderInCloud(fbUid, rem.id, nextCompleted).catch(() => {});
+      }
     } catch {
-      // ignore
+      if (fbUid) {
+        void toggleHealthReminderInCloud(fbUid, rem.id, nextCompleted).catch(() => {});
+        setReminders((prev) =>
+          prev.map((r) => (r.id === rem.id ? { ...r, is_completed: nextCompleted } : r))
+        );
+      }
     }
   };
 
   const handleDeleteReminder = async (id: string) => {
     try {
-      await ApiClient.deleteReminder(id);
+      await ApiClient.deleteReminder(id).catch(() => {});
+      if (fbUid) {
+        await deleteHealthReminderInCloud(fbUid, id).catch(() => {});
+      }
       setReminders((prev) => prev.filter((r) => r.id !== id));
       showToast('Reminder removed.');
     } catch {
       // ignore
+    }
+  };
+
+  const handleConnectGoogleCloud = async () => {
+    setCloudSyncing(true);
+    try {
+      const user = await signInWithGoogle();
+      setFbUid(user.uid);
+      setFbEmail(user.email || null);
+      showToast('Google Cloud Sync connected. Your reports, vitals, and reminders now back up to Firebase.');
+    } catch (err: unknown) {
+      const friendly = formatFirebaseAuthError(err);
+      if (friendly) showToast(friendly);
+    } finally {
+      setCloudSyncing(false);
+    }
+  };
+
+  const handleSyncNowToCloud = async () => {
+    if (!fbUid) return;
+    setCloudSyncing(true);
+    try {
+      const [allReports, allReminders] = await Promise.all([
+        ApiClient.listReports().catch(() => []),
+        ApiClient.listReminders().catch(() => []),
+      ]);
+      await Promise.all([
+        ...allReports.map((r) => saveCloudReportInCloud(fbUid, r)),
+        ...allReminders.map((rem) => saveHealthReminderInCloud(fbUid, rem)),
+      ]);
+      showToast(
+        `Synced ${allReports.length} report(s) and ${allReminders.length} reminder(s) to Firebase Firestore.`
+      );
+    } catch {
+      showToast('Could not complete cloud sync right now. Please try again.');
+    } finally {
+      setCloudSyncing(false);
     }
   };
 
@@ -341,15 +434,15 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Header */}
-      <div className="pb-6 border-b border-[#D3E2DC] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="pb-6 border-b border-white/[0.09] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#0F5C4D] mb-1.5">
+          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300 mb-1.5">
             Personal Health Record & Data Sovereignty
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#11221E] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Health Profile, Reminders & Privacy
           </h1>
-          <p className="text-xs sm:text-sm text-[#4C625B] mt-1">
+          <p className="text-xs sm:text-sm text-zinc-400 mt-1">
             Maintain your medical history, allergies, medications, family profiles, patient reminders, and exportable health portfolio.
           </p>
         </div>
@@ -357,14 +450,14 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => ApiClient.downloadPortfolioPdf()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold cursor-pointer transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export Portfolio PDF</span>
           </button>
           <button
             onClick={() => ApiClient.downloadPortfolioCsv()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#E8F3EE] text-[#0F5C4D] text-xs font-bold border border-[#C6DBD3] cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18181B] hover:bg-[#222228] text-zinc-200 text-xs font-medium border border-white/[0.10] cursor-pointer transition-colors"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Export All CSV</span>
@@ -373,14 +466,14 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
       </div>
 
       {statusBanner && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-xl bg-emerald-500/12 border border-emerald-400/25 text-emerald-200 text-xs font-medium flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{statusBanner}</span>
         </div>
       )}
 
       {/* Sub-Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs">
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs">
         {[
           { id: 'history', label: 'Medical History & Visits', icon: HeartPulse },
           { id: 'family', label: `Family Profiles (${familyMembers.length})`, icon: Users },
@@ -394,8 +487,8 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
               onClick={() => setActiveSubTab(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                 activeSubTab === tab.id
-                  ? 'bg-[#0F5C4D] text-white shadow-2xs'
-                  : 'text-[#4C625B] hover:text-[#11221E] hover:bg-[#F3F7F5]'
+                  ? 'bg-[#232329] text-white shadow-2xs'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.08]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -410,45 +503,45 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleSaveProfile}
-            className="lg:col-span-2 p-6 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs space-y-4"
+            className="lg:col-span-2 p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs space-y-4"
           >
-            <h2 className="text-base font-bold text-[#11221E] flex items-center gap-2">
-              <HeartPulse className="w-5 h-5 text-[#0F5C4D]" />
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <HeartPulse className="w-5 h-5 text-zinc-300" />
               Personal Health History, Allergies & Medications
             </h2>
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Age</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Age</label>
                 <input
                   type="number"
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Biological Sex</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Biological Sex</label>
                 <input
                   type="text"
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Blood Group</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Blood Group</label>
                 <input
                   type="text"
                   value={bloodGroup}
                   onChange={(e) => setBloodGroup(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">
                 Known Allergies (comma-separated)
               </label>
               <input
@@ -456,12 +549,12 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 value={allergiesText}
                 onChange={(e) => setAllergiesText(e.target.value)}
                 placeholder="e.g. Penicillin, Sulfonamides, Peanuts"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">
                 Current Medications & Supplements (comma-separated)
               </label>
               <input
@@ -469,12 +562,12 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 value={medicationsText}
                 onChange={(e) => setMedicationsText(e.target.value)}
                 placeholder="e.g. Cholecalciferol 60,000 IU weekly, Metformin 500mg"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">
                 Monitored Conditions (comma-separated)
               </label>
               <input
@@ -482,71 +575,71 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 value={conditionsText}
                 onChange={(e) => setConditionsText(e.target.value)}
                 placeholder="e.g. Borderline Dyslipidemia, Vitamin D Insufficiency"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Personal Health Notes</label>
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">Personal Health Notes</label>
               <textarea
                 rows={3}
                 value={notesText}
                 onChange={(e) => setNotesText(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-xs text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-xs text-white"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-bold shadow-2xs cursor-pointer transition-colors"
             >
               {loading ? 'Saving…' : 'Save Medical History'}
             </button>
           </form>
 
           {/* Past Clinic Visits Log */}
-          <div className="p-6 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs space-y-4">
-            <h2 className="text-base font-bold text-[#11221E] flex items-center gap-2">
-              <Stethoscope className="w-5 h-5 text-[#0F5C4D]" />
+          <div className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Stethoscope className="w-5 h-5 text-zinc-300" />
               Past Clinic Visits
             </h2>
 
             <form
               onSubmit={handleAddVisit}
-              className="space-y-2.5 p-3.5 rounded-xl bg-[#F8FBFA] border border-[#D3E2DC] text-xs"
+              className="space-y-2.5 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09] text-xs"
             >
-              <div className="font-bold text-[#0F5C4D]">+ Log Clinic Visit</div>
+              <div className="font-bold text-zinc-300">+ Log Clinic Visit</div>
               <input
                 type="date"
                 value={newVisitDate}
                 onChange={(e) => setNewVisitDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#141417]/90 border border-white/[0.10] text-xs"
               />
               <input
                 type="text"
                 value={newVisitDoctor}
                 onChange={(e) => setNewVisitDoctor(e.target.value)}
                 placeholder="Clinic or Physician Name"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#141417]/90 border border-white/[0.10] text-xs"
               />
               <input
                 type="text"
                 value={newVisitSpec}
                 onChange={(e) => setNewVisitSpec(e.target.value)}
                 placeholder="Department (e.g. Endocrinology)"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#141417]/90 border border-white/[0.10] text-xs"
               />
               <input
                 type="text"
                 value={newVisitNotes}
                 onChange={(e) => setNewVisitNotes(e.target.value)}
                 placeholder="Visit summary / takeaways"
-                className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#C6DBD3] text-xs"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-[#141417]/90 border border-white/[0.10] text-xs"
               />
               <button
                 type="submit"
-                className="w-full py-1.5 rounded-lg bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs cursor-pointer"
+                className="w-full py-1.5 rounded-lg bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs cursor-pointer"
               >
                 Add Visit Record
               </button>
@@ -556,16 +649,16 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
               {(profile?.previous_doctor_visits || []).map((v: any, i: number) => (
                 <div
                   key={i}
-                  className="p-3 rounded-xl bg-[#F8FBFA] border border-[#DCE8E3] text-xs space-y-1"
+                  className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] text-xs space-y-1"
                 >
-                  <div className="flex items-center justify-between font-bold text-[#11221E]">
+                  <div className="flex items-center justify-between font-bold text-white">
                     <span>{v.doctor || v.doctor_name}</span>
-                    <span className="text-[10px] font-mono text-[#0F5C4D] tabular-nums">
+                    <span className="text-[10px] font-mono text-zinc-300 tabular-nums">
                       {v.date || v.visit_date}
                     </span>
                   </div>
-                  <div className="text-[11px] font-semibold text-[#4C625B]">{v.specialty}</div>
-                  <p className="text-[11px] text-[#11221E]">{v.notes}</p>
+                  <div className="text-[11px] font-semibold text-zinc-400">{v.specialty}</div>
+                  <p className="text-[11px] text-white">{v.notes}</p>
                 </div>
               ))}
             </div>
@@ -578,29 +671,29 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateFamily}
-            className="p-6 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs space-y-3 text-xs"
+            className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs space-y-3 text-xs"
           >
-            <h2 className="text-base font-bold text-[#11221E] flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#0F5C4D]" />
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Plus className="w-4 h-4 text-zinc-300" />
               Add Family Member Profile
             </h2>
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Full Name</label>
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">Full Name</label>
               <input
                 type="text"
                 value={famName}
                 onChange={(e) => setFamName(e.target.value)}
                 placeholder="e.g. Rajesh Patel"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10]"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Relationship</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Relationship</label>
                 <select
                   value={famRelation}
                   onChange={(e) => setFamRelation(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10]"
                 >
                   <option value="Spouse">Spouse</option>
                   <option value="Mother">Mother</option>
@@ -610,31 +703,31 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Age</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Age</label>
                 <input
                   type="number"
                   value={famAge}
                   onChange={(e) => setFamAge(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10]"
                 />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Blood Group</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Blood Group</label>
                 <input
                   type="text"
                   value={famBlood}
                   onChange={(e) => setFamBlood(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10]"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Permissions</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Permissions</label>
                 <select
                   value={famPermission}
                   onChange={(e) => setFamPermission(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10]"
                 >
                   <option value="view_and_upload">View & Upload</option>
                   <option value="view_only">View Only</option>
@@ -644,7 +737,7 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs cursor-pointer"
             >
               Create Isolated Family Profile
             </button>
@@ -654,26 +747,26 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
             {familyMembers.map((fm) => (
               <div
                 key={fm.id}
-                className="p-5 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs flex flex-col justify-between gap-3"
+                className="p-5 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-[#11221E]">{fm.full_name}</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E8F3EE] text-[#0F5C4D] border border-[#C6DBD3] font-bold">
+                    <span className="text-sm font-bold text-white">{fm.full_name}</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.05] text-zinc-300 border border-white/[0.10] font-bold">
                       {fm.relationship_type}
                     </span>
                   </div>
-                  <div className="text-xs text-[#4C625B]">
+                  <div className="text-xs text-zinc-400">
                     Age: <strong>{fm.age || 'N/A'}</strong> • Blood Group: <strong>{fm.blood_group || 'N/A'}</strong>
                   </div>
-                  <div className="text-[11px] font-mono text-[#0F5C4D]">
+                  <div className="text-[11px] font-mono text-zinc-300">
                     Access Level: {fm.permission_level}
                   </div>
                 </div>
-                <div className="flex justify-end pt-2 border-t border-[#E4EFEA]">
+                <div className="flex justify-end pt-2 border-t border-white/[0.10]">
                   <button
                     onClick={() => handleDeleteFamily(fm.id)}
-                    className="text-xs text-rose-700 hover:underline font-semibold cursor-pointer"
+                    className="text-xs text-rose-300 hover:underline font-semibold cursor-pointer"
                   >
                     Remove Profile
                   </button>
@@ -689,30 +782,30 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleCreateReminder}
-            className="p-6 rounded-2xl bg-white border border-[#D3E2DC] shadow-2xs space-y-3.5 text-xs h-fit"
+            className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] shadow-2xs space-y-3.5 text-xs h-fit"
           >
-            <h2 className="text-base font-bold text-[#11221E] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#0F5C4D]" />
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-zinc-300" />
               Schedule Patient Reminder
             </h2>
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Reminder Title</label>
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">Reminder Title</label>
               <input
                 type="text"
                 value={remTitle}
                 onChange={(e) => setRemTitle(e.target.value)}
                 required
                 placeholder="e.g. Repeat HbA1c & Lipid Panel"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-white"
               />
             </div>
             <div className="grid grid-cols-1 gap-2.5">
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Category</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Category</label>
                 <select
                   value={remType}
                   onChange={(e) => setRemType(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-[#11221E]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-white"
                 >
                   <option value="follow_up_test">Follow-Up Lab Test</option>
                   <option value="medication_refill">Medication / Supplement Refill</option>
@@ -722,38 +815,38 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Target Date</label>
+                <label className="block text-[11px] font-bold text-zinc-400 mb-1">Target Date</label>
                 <input
                   type="date"
                   value={remDate}
                   onChange={(e) => setRemDate(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-[#11221E]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-white"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-[#4C625B] mb-1">Preparation / Fasting Notes</label>
+              <label className="block text-[11px] font-bold text-zinc-400 mb-1">Preparation / Fasting Notes</label>
               <input
                 type="text"
                 value={remNotes}
                 onChange={(e) => setRemNotes(e.target.value)}
                 placeholder="e.g. Observe 10–12h overnight fasting before blood draw"
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FBFA] border border-[#C6DBD3] text-[#11221E]"
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.10] text-white"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white font-bold text-xs cursor-pointer transition-colors"
+              className="w-full py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white font-bold text-xs cursor-pointer transition-colors"
             >
               Save Reminder
             </button>
 
-            <div className="pt-3 border-t border-[#E4EFEA]">
+            <div className="pt-3 border-t border-white/[0.10]">
               <button
                 type="button"
                 onClick={handleEnableBrowserAlerts}
-                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#F3F7F5] hover:bg-[#E4EFEA] text-[#0F5C4D] border border-[#C6DBD3] font-bold text-xs cursor-pointer transition-colors"
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.05] text-zinc-300 border border-white/[0.10] font-bold text-xs cursor-pointer transition-colors"
               >
                 <BellRing className="w-3.5 h-3.5" />
                 <span>
@@ -765,31 +858,31 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
 
           <div className="lg:col-span-2 space-y-3">
             {sortedReminders.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-white border border-[#D3E2DC] text-center text-xs text-[#4C625B]">
+              <div className="p-8 rounded-2xl bg-[#141417]/90 border border-white/[0.09] text-center text-xs text-zinc-400">
                 No patient reminders scheduled yet. Add your next blood test, fasting prep, or medication refill on the left.
               </div>
             ) : (
               sortedReminders.map((rem) => {
                 const days = getDaysUntil(rem.due_date);
                 const statusBadge = rem.is_completed
-                  ? { text: 'Completed', cls: 'bg-slate-100 text-slate-600 border-slate-200' }
+                  ? { text: 'Completed', cls: 'bg-white/[0.05] text-zinc-400 border-white/[0.09]' }
                   : days !== null && days < 0
-                  ? { text: `Overdue by ${Math.abs(days)}d`, cls: 'bg-rose-50 text-rose-800 border-rose-200' }
+                  ? { text: `Overdue by ${Math.abs(days)}d`, cls: 'bg-rose-500/12 text-rose-300 border-rose-400/25' }
                   : days === 0
-                  ? { text: 'Due Today', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                  ? { text: 'Due Today', cls: 'bg-amber-500/12 text-amber-300 border-amber-400/25' }
                   : days === 1
-                  ? { text: 'Due Tomorrow', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                  ? { text: 'Due Tomorrow', cls: 'bg-amber-500/12 text-amber-300 border-amber-400/25' }
                   : days !== null
-                  ? { text: `In ${days} days`, cls: 'bg-[#E8F3EE] text-[#0F5C4D] border-[#C6DBD3]' }
-                  : { text: rem.due_date, cls: 'bg-[#F3F7F5] text-[#4C625B] border-[#D3E2DC]' };
+                  ? { text: `In ${days} days`, cls: 'bg-white/[0.05] text-zinc-300 border-white/[0.10]' }
+                  : { text: rem.due_date, cls: 'bg-white/[0.03] text-zinc-400 border-white/[0.09]' };
 
                 return (
                   <div
                     key={rem.id}
                     className={`p-4 rounded-2xl border flex items-start justify-between gap-4 transition-colors ${
                       rem.is_completed
-                        ? 'bg-[#F8FAF9] border-[#E3ECE8] opacity-75'
-                        : 'bg-white border-[#D3E2DC] shadow-2xs'
+                        ? 'bg-white/[0.04] border-white/[0.10] opacity-75'
+                        : 'bg-[#141417]/90 border-white/[0.09] shadow-2xs'
                     }`}
                   >
                     <div className="flex items-start gap-3 min-w-0">
@@ -797,13 +890,13 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                         type="checkbox"
                         checked={rem.is_completed}
                         onChange={() => handleToggleReminder(rem)}
-                        className="mt-1 w-4 h-4 rounded border-[#C6DBD3] accent-[#0F5C4D] cursor-pointer shrink-0"
+                        className="mt-1 w-4 h-4 rounded border-white/[0.10] accent-zinc-200 cursor-pointer shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`text-sm font-bold ${
-                              rem.is_completed ? 'line-through text-[#637B73]' : 'text-[#11221E]'
+                              rem.is_completed ? 'line-through text-zinc-300' : 'text-white'
                             }`}
                           >
                             {rem.title}
@@ -814,20 +907,20 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                             {statusBadge.text}
                           </span>
                         </div>
-                        <div className="text-xs text-[#4C625B] mt-1 flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#0F5C4D] font-semibold">
+                        <div className="text-xs text-zinc-400 mt-1 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-300 font-semibold">
                             <Clock className="w-3 h-3" />
                             {rem.due_date}
                           </span>
                           <span>•</span>
                           <span>{REMINDER_CATEGORY_LABELS[rem.reminder_type] || rem.reminder_type}</span>
                         </div>
-                        {rem.notes && <p className="text-[11px] text-[#4C625B] mt-1.5 leading-relaxed">{rem.notes}</p>}
+                        {rem.notes && <p className="text-[11px] text-zinc-400 mt-1.5 leading-relaxed">{rem.notes}</p>}
                       </div>
                     </div>
                     <button
                       onClick={() => handleDeleteReminder(rem.id)}
-                      className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer shrink-0"
+                      className="text-xs text-rose-400 hover:underline font-semibold cursor-pointer shrink-0"
                     >
                       Delete
                     </button>
@@ -842,39 +935,58 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
       {/* TAB 4: Privacy & Data Control */}
       {activeSubTab === 'privacy' && (
         <div className="space-y-6">
-          <div className="p-6 rounded-2xl bg-white border border-[#D3E2DC] space-y-4 shadow-2xs">
-            <h2 className="text-base font-bold text-[#11221E] flex items-center gap-2">
-              <User className="w-5 h-5 text-[#0F5C4D]" />
+          <div className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] space-y-4 shadow-2xs">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <User className="w-5 h-5 text-zinc-300" />
               Personal Account & Privacy Controls
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-              <div className="p-4 rounded-xl bg-[#F3F7F5] border border-[#D3E2DC]">
-                <span className="text-[11px] text-[#4C625B] font-mono block">NAME</span>
-                <span className="text-sm font-bold text-[#11221E] mt-0.5 block">
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.09]">
+                <span className="text-[11px] text-zinc-400 font-mono block">NAME</span>
+                <span className="text-sm font-bold text-white mt-0.5 block">
                   {currentUser?.full_name || 'Patient'}
                 </span>
               </div>
-              <div className="p-4 rounded-xl bg-[#F3F7F5] border border-[#D3E2DC]">
-                <span className="text-[11px] text-[#4C625B] font-mono block">EMAIL</span>
-                <span className="text-sm font-bold text-[#11221E] mt-0.5 block truncate">
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.09]">
+                <span className="text-[11px] text-zinc-400 font-mono block">EMAIL</span>
+                <span className="text-sm font-bold text-white mt-0.5 block truncate">
                   {currentUser?.email || 'patient@lablens.com'}
                 </span>
               </div>
-              <div className="p-4 rounded-xl bg-[#F3F7F5] border border-[#D3E2DC]">
-                <span className="text-[11px] text-[#4C625B] font-mono block">ACCOUNT TYPE</span>
-                <span className="text-sm font-bold text-[#0F5C4D] mt-0.5 block">Personal Patient Account</span>
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.09]">
+                <span className="text-[11px] text-zinc-400 font-mono block">ACCOUNT TYPE</span>
+                <span className="text-sm font-bold text-zinc-300 mt-0.5 block">Personal Patient Account</span>
               </div>
             </div>
 
-            {profile && (
-              <div className="space-y-3 pt-3 border-t border-[#E4EFEA] text-xs">
-                <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#F8FBFA] border border-[#D3E2DC] cursor-pointer">
+            <div className="space-y-3 pt-3 border-t border-white/[0.10] text-xs">
+              {onToggleMonitor && (
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09] cursor-pointer">
                   <div>
-                    <span className="font-bold text-[#11221E] block">
+                    <span className="font-bold text-white block">
+                      Persistent Background Check for Critical Health Markers
+                    </span>
+                    <span className="text-zinc-400">
+                      Automatically checks newly uploaded or synced reports in the background and shows a clinical toast alert if critical biomarkers are out of range.
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={monitorEnabled}
+                    onChange={onToggleMonitor}
+                    className="w-4 h-4 accent-emerald-400 cursor-pointer shrink-0"
+                  />
+                </label>
+              )}
+
+              {profile && (
+                <label className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09] cursor-pointer">
+                  <div>
+                    <span className="font-bold text-white block">
                       Opt-In to Anonymized OCR Quality Telemetry
                     </span>
-                    <span className="text-[#4C625B]">
+                    <span className="text-zinc-400">
                       Never shares personal identifiers or values; only logs parser confidence scores.
                     </span>
                   </div>
@@ -882,19 +994,71 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                     type="checkbox"
                     checked={profile.consent_analytics}
                     onChange={handleToggleAnalyticsConsent}
-                    className="w-4 h-4 accent-[#0F5C4D] cursor-pointer"
+                    className="w-4 h-4 accent-zinc-200 cursor-pointer shrink-0"
                   />
                 </label>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-rose-300 space-y-4 shadow-2xs">
-            <h2 className="text-base font-bold text-rose-800 flex items-center gap-2">
-              <Trash2 className="w-5 h-5 text-rose-600" />
+          <div className="p-6 rounded-2xl bg-[#141417]/90 border border-white/[0.09] space-y-4 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Cloud className="w-5 h-5 text-zinc-300" />
+                  Firebase Cloud Sync &amp; Backup
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  {fbUid
+                    ? 'Your lab reports, 30-day vitals, reminders, baseline alerts, and saved comparisons are synced to Firebase Cloud Firestore.'
+                    : 'Connect your Google account to automatically back up your lab reports, 30-day vitals, and reminders in Firebase Cloud Firestore across sessions.'}
+                </p>
+              </div>
+              {fbUid ? (
+                <button
+                  type="button"
+                  onClick={handleSyncNowToCloud}
+                  disabled={cloudSyncing}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] disabled:opacity-60 text-white font-bold text-xs tracking-wide shadow-2xs transition-colors cursor-pointer shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncing ? 'animate-spin' : ''}`} />
+                  {cloudSyncing ? 'Syncing…' : 'Sync Now'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleConnectGoogleCloud}
+                  disabled={cloudSyncing}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] disabled:opacity-60 text-white font-bold text-xs tracking-wide shadow-2xs transition-colors cursor-pointer shrink-0"
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  {cloudSyncing ? 'Connecting…' : 'Connect Google Cloud Sync'}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/[0.10]">
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09]">
+                <span className="text-[11px] text-zinc-400 font-mono block">CLOUD ACCOUNT</span>
+                <span className="text-xs font-bold text-white mt-0.5 block truncate">
+                  {fbUid ? fbEmail || 'Connected Google Account' : 'Not connected yet'}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.09]">
+                <span className="text-[11px] text-zinc-400 font-mono block">SYNCED DATA</span>
+                <span className="text-xs font-bold text-zinc-300 mt-0.5 block">
+                  Reports, Vitals, Reminders, Alerts &amp; Comparisons
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-[#141417]/90 border border-rose-400/30 space-y-4 shadow-2xs">
+            <h2 className="text-base font-bold text-rose-300 flex items-center gap-2">
+              <Trash2 className="w-5 h-5 text-rose-400" />
               Purge Personal Report Archive
             </h2>
-            <p className="text-xs text-[#4C625B] leading-relaxed">
+            <p className="text-xs text-zinc-400 leading-relaxed">
               Permanently delete every uploaded PDF, extracted parameter record, and verification audit trail associated with your account.
             </p>
 
@@ -916,7 +1080,7 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({
                 </button>
                 <button
                   onClick={() => setConfirmPurge(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-white/[0.05] text-zinc-300 font-bold text-xs cursor-pointer"
                 >
                   Cancel
                 </button>

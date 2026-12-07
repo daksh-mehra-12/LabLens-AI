@@ -1,3 +1,4 @@
+from typing import Optional, List
 from fastapi import APIRouter, Depends, Query, Body
 from sqlalchemy.orm import Session
 from app.core.database import get_db

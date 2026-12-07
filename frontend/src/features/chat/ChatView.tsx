@@ -16,7 +16,6 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ApiClient } from '../../lib/api';
-import { getGeminiHttpUrl, getGeminiLiveWsUrl } from '../../lib/gemini';
 import { Report, ChatMessage } from '../../types';
 import { KnowledgeHubView } from '../knowledge_hub/KnowledgeHubView';
 import { RichClinicalMessage } from '../../components/RichClinicalMessage';
@@ -274,15 +273,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   const startVoiceSession = async () => {
     setVoiceError(null);
-    const wsUrl = getGeminiLiveWsUrl(selectedLang);
-    if (!wsUrl) {
-      setVoiceError(
-        'Live Voice Companion requires the Gemini Sidecar service and GEMINI_API_KEY configured with VITE_GEMINI_API_URL (or VITE_GEMINI_WS_URL). Standard text chat remains fully active.'
-      );
-      setVoiceState('error');
-      return;
-    }
-
     setVoiceState('connecting');
 
     try {
@@ -296,7 +286,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
       });
       micStreamRef.current = stream;
 
-      const ws = new WebSocket(wsUrl);
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/ws/gemini-live?lang=${selectedLang}`);
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -403,37 +394,34 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
       const reportContext = buildReportContextString(currentSelectedReport, selectedParamId);
 
-      // Prefer Gemini sidecar chat when configured (Search Grounding + headings + language enforcement)
+      // Prefer Gemini 4 Hydrogen server-side chat (with crisp headings/subheadings + language enforcement + optional Search Grounding)
       let replied = false;
-      const geminiChatUrl = getGeminiHttpUrl('/api/gemini/chat');
-      if (geminiChatUrl) {
-        try {
-          const geminiRes = await fetch(geminiChatUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              message: q,
-              history: historyPayload,
-              language: selectedLang,
-              reportContext,
-              useGoogleSearch,
-            }),
-          });
-          if (geminiRes.ok) {
-            const data = await geminiRes.json();
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: 'assistant',
-                content: data.reply,
-                sources: Array.isArray(data.sources) ? data.sources : [],
-              },
-            ]);
-            replied = true;
-          }
-        } catch {
-          // Fall through to deterministic FastAPI medical knowledge backend
+      try {
+        const geminiRes = await fetch('/api/gemini/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: q,
+            history: historyPayload,
+            language: selectedLang,
+            reportContext,
+            useGoogleSearch,
+          }),
+        });
+        if (geminiRes.ok) {
+          const data = await geminiRes.json();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: data.reply,
+              sources: Array.isArray(data.sources) ? data.sources : [],
+            },
+          ]);
+          replied = true;
         }
+      } catch {
+        // Fall through to deterministic FastAPI medical knowledge backend
       }
 
       if (!replied) {
@@ -500,15 +488,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Sub-tab Mode Switcher + Always-Visible Language Selector */}
-      <div className="bg-white border border-[#D3E2DC] rounded-2xl p-2 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#141417]/90 border border-white/[0.09] rounded-2xl p-2 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSubTab('chat')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               subTab === 'chat'
-                ? 'bg-[#0F5C4D] text-white shadow-xs'
-                : 'text-[#4C625B] hover:text-[#11221E] hover:bg-[#EAF4F0]'
+                ? 'bg-[#232329] text-white shadow-xs'
+                : 'text-zinc-400 hover:text-white hover:bg-white/[0.08]'
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -520,8 +508,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             onClick={() => setSubTab('voice')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               subTab === 'voice'
-                ? 'bg-[#0F5C4D] text-white shadow-xs'
-                : 'text-[#4C625B] hover:text-[#11221E] hover:bg-[#EAF4F0]'
+                ? 'bg-[#232329] text-white shadow-xs'
+                : 'text-zinc-400 hover:text-white hover:bg-white/[0.08]'
             }`}
           >
             <Mic className="w-4 h-4" />
@@ -532,8 +520,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             onClick={() => setSubTab('resources')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               subTab === 'resources'
-                ? 'bg-[#0F5C4D] text-white shadow-xs'
-                : 'text-[#4C625B] hover:text-[#11221E] hover:bg-[#EAF4F0]'
+                ? 'bg-[#232329] text-white shadow-xs'
+                : 'text-zinc-400 hover:text-white hover:bg-white/[0.08]'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -544,10 +532,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
         {/* High-Visibility Language Pill Bar */}
         <div
           data-testid="chat-language-selector"
-          className="flex items-center gap-1.5 bg-[#EAF4F0] border border-[#0F5C4D]/35 rounded-xl px-2.5 py-1.5"
+          className="flex items-center gap-1.5 bg-white/[0.05] border border-white/[0.18]/35 rounded-xl px-2.5 py-1.5"
         >
-          <Globe className="w-4 h-4 text-[#0F5C4D] shrink-0" />
-          <span className="text-[11px] font-bold text-[#0F5C4D] whitespace-nowrap">Language:</span>
+          <Globe className="w-4 h-4 text-zinc-300 shrink-0" />
+          <span className="text-[11px] font-bold text-zinc-300 whitespace-nowrap">Language:</span>
           <div className="flex items-center gap-1">
             {(['en', 'hi', 'hinglish'] as const).map((code) => (
               <button
@@ -556,8 +544,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 onClick={() => handleLanguageSelect(code)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   selectedLang === code
-                    ? 'bg-[#0F5C4D] text-white shadow-2xs'
-                    : 'bg-white text-[#11221E] hover:bg-[#DCECE5]'
+                    ? 'bg-[#232329] text-white shadow-2xs'
+                    : 'bg-[#141417]/90 text-white hover:bg-white/[0.08]'
                 }`}
               >
                 {LANGUAGE_LABELS[code]}
@@ -570,16 +558,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {subTab === 'resources' ? (
         <KnowledgeHubView />
       ) : subTab === 'voice' ? (
-        <div className="rounded-2xl bg-white border border-[#D3E2DC] p-6 sm:p-8 shadow-2xs space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4EFEA] pb-4">
+        <div className="rounded-2xl bg-[#141417]/90 border border-white/[0.09] p-6 sm:p-8 shadow-2xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.10] pb-4">
             <div>
-              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#0F5C4D]">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-300">
                 Gemini 3.8 Live · Real-Time Bidirectional Audio
               </div>
-              <h2 className="text-xl font-extrabold text-[#11221E] mt-1">
+              <h2 className="text-xl font-extrabold text-white mt-1">
                 Hands-Free Voice Report Companion ({LANGUAGE_LABELS[selectedLang]})
               </h2>
-              <p className="text-xs text-[#4C625B] mt-1">
+              <p className="text-xs text-zinc-400 mt-1">
                 Speak naturally about your laboratory report. LabLens responds aloud with clear explanations in your selected language.
               </p>
             </div>
@@ -597,7 +585,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="button"
                 onClick={() => void startVoiceSession()}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-bold cursor-pointer self-start sm:self-auto"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-bold cursor-pointer self-start sm:self-auto"
               >
                 <Mic className="w-4 h-4" />
                 <span>Start Live Voice</span>
@@ -606,17 +594,17 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {voiceError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+            <div className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-400/25 text-xs text-rose-200">
               {voiceError}
             </div>
           )}
 
-          <div className="flex flex-col items-center justify-center py-8 px-4 rounded-2xl bg-[#F4F9F7] border border-[#D3E2DC] text-center space-y-3">
+          <div className="flex flex-col items-center justify-center py-8 px-4 rounded-2xl bg-white/[0.04] border border-white/[0.09] text-center space-y-3">
             <div
               className={`w-16 h-16 rounded-full flex items-center justify-center border-2 ${
                 voiceState === 'live'
-                  ? 'bg-[#0F5C4D] text-white border-[#5eead4] shadow-[0_0_28px_rgba(15,92,77,0.35)]'
-                  : 'bg-white text-[#0F5C4D] border-[#C6DBD3]'
+                  ? 'bg-[#232329] text-white border-white/[0.10] shadow-[0_0_28px_rgba(15,92,77,0.35)]'
+                  : 'bg-[#141417]/90 text-zinc-300 border-white/[0.10]'
               }`}
             >
               {voiceState === 'connecting' ? (
@@ -627,14 +615,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 <MicOff className="w-7 h-7" />
               )}
             </div>
-            <div className="text-sm font-extrabold text-[#11221E]">
+            <div className="text-sm font-extrabold text-white">
               {voiceState === 'live'
                 ? 'Listening & Responding Live…'
                 : voiceState === 'connecting'
                 ? 'Connecting to Live Voice Companion…'
                 : 'Ready to Start Voice Session'}
             </div>
-            <p className="text-xs text-[#4C625B] max-w-md">
+            <p className="text-xs text-zinc-400 max-w-md">
               {currentSelectedReport
                 ? `Active context: ${currentSelectedReport.file_name} (${currentSelectedReport.parameters?.length || 0} parameters)`
                 : 'General laboratory education mode (upload a report to discuss your personal biomarkers).'}
@@ -642,8 +630,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {voiceTranscripts.length > 0 && (
-            <div className="space-y-2 max-h-64 overflow-y-auto p-4 rounded-xl bg-[#FAFDFC] border border-[#DCE8E3]">
-              <div className="text-[11px] font-mono font-bold uppercase text-[#0F5C4D]">
+            <div className="space-y-2 max-h-64 overflow-y-auto p-4 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+              <div className="text-[11px] font-mono font-bold uppercase text-zinc-300">
                 Live Transcript
               </div>
               {voiceTranscripts.map((t, idx) => (
@@ -651,8 +639,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   key={idx}
                   className={`text-xs p-2.5 rounded-xl ${
                     t.speaker === 'user'
-                      ? 'bg-[#0F5C4D] text-white ml-8'
-                      : 'bg-white border border-[#D3E2DC] text-[#11221E] mr-8'
+                      ? 'bg-[#232329] text-white ml-8'
+                      : 'bg-[#141417]/90 border border-white/[0.09] text-white mr-8'
                   }`}
                 >
                   <span className="font-bold mr-1.5">
@@ -665,16 +653,16 @@ export const ChatView: React.FC<ChatViewProps> = ({
           )}
         </div>
       ) : (
-        <div className="h-[calc(100vh-205px)] min-h-[520px] flex flex-col rounded-2xl bg-white border border-[#D3E2DC] overflow-hidden shadow-2xs">
+        <div className="h-[calc(100vh-205px)] min-h-[520px] flex flex-col rounded-2xl bg-[#141417]/90 border border-white/[0.09] overflow-hidden shadow-2xs">
           {/* Header */}
-          <div className="p-4 bg-[#EEF6F3] border-b border-[#D3E2DC] flex flex-wrap items-center justify-between gap-3">
+          <div className="p-4 bg-white/[0.05] border-b border-white/[0.09] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#0F5C4D] flex items-center justify-center text-white">
+              <div className="w-9 h-9 rounded-xl bg-[#232329] flex items-center justify-center text-white">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-[#11221E]">LabLens Assistant</h2>
-                <p className="text-[11px] text-[#0F5C4D] font-mono font-semibold">
+                <h2 className="text-base font-extrabold text-white">LabLens Assistant</h2>
+                <p className="text-[11px] text-zinc-300 font-mono font-semibold">
                   Structured Clinical Headings · {LANGUAGE_LABELS[selectedLang]}
                 </p>
               </div>
@@ -683,8 +671,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             {/* Context & Search Grounding Controls */}
             <div className="flex flex-wrap items-center gap-2">
               {reports.length > 0 && (
-                <div className="flex items-center gap-1.5 bg-white border border-[#C6DBD3] rounded-xl px-2.5 py-1.5 text-xs">
-                  <FileText className="w-3.5 h-3.5 text-[#0F5C4D]" />
+                <div className="flex items-center gap-1.5 bg-[#141417]/90 border border-white/[0.10] rounded-xl px-2.5 py-1.5 text-xs">
+                  <FileText className="w-3.5 h-3.5 text-zinc-300" />
                   <select
                     value={selectedReportId}
                     onChange={(e) => {
@@ -692,7 +680,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       setSelectedParamId('');
                     }}
                     aria-label="Select active report context"
-                    className="bg-transparent text-[#11221E] focus:outline-none cursor-pointer max-w-[155px] truncate font-semibold"
+                    className="bg-transparent text-white focus:outline-none cursor-pointer max-w-[155px] truncate font-semibold"
                   >
                     {reports.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -704,13 +692,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
               )}
 
               {currentSelectedReport?.parameters && currentSelectedReport.parameters.length > 0 && (
-                <div className="flex items-center gap-1 bg-white border border-[#C6DBD3] rounded-xl px-2.5 py-1.5 text-xs">
-                  <span className="text-[#4C625B] text-[11px] font-medium">Marker:</span>
+                <div className="flex items-center gap-1 bg-[#141417]/90 border border-white/[0.10] rounded-xl px-2.5 py-1.5 text-xs">
+                  <span className="text-zinc-400 text-[11px] font-medium">Marker:</span>
                   <select
                     value={selectedParamId}
                     onChange={(e) => setSelectedParamId(e.target.value)}
                     aria-label="Focus specific lab parameter"
-                    className="bg-transparent text-[#0F5C4D] focus:outline-none cursor-pointer max-w-[135px] truncate font-bold"
+                    className="bg-transparent text-zinc-300 focus:outline-none cursor-pointer max-w-[135px] truncate font-bold"
                   >
                     <option value="">All Parameters</option>
                     {currentSelectedReport.parameters.map((p) => (
@@ -727,8 +715,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 onClick={() => setUseGoogleSearch((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
                   useGoogleSearch
-                    ? 'bg-[#0F5C4D] text-white border-[#0F5C4D]'
-                    : 'bg-white text-[#4C625B] border-[#C6DBD3]'
+                    ? 'bg-[#232329] text-white border-white/[0.18]'
+                    : 'bg-[#141417]/90 text-zinc-400 border-white/[0.10]'
                 }`}
                 title="Toggle live Google Search medical citation grounding"
               >
@@ -739,7 +727,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <button
                 type="button"
                 onClick={clearChat}
-                className="p-2 rounded-xl text-[#4C625B] hover:text-[#11221E] hover:bg-white border border-transparent hover:border-[#C6DBD3] transition-colors cursor-pointer"
+                className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.10] border border-transparent hover:border-white/[0.20] transition-colors cursor-pointer"
                 title="Reset conversation"
               >
                 <Trash2 className="w-4 h-4" />
@@ -748,13 +736,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {/* Medical Safety Doctrine Banner */}
-          <div className="px-4 py-2 bg-[#F6FAF7] border-b border-[#DCE8E3] flex items-center gap-2 text-[11px] text-[#0F5C4D] font-mono font-bold">
-            <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-[#0F5C4D]" />
+          <div className="px-4 py-2 bg-white/[0.03] border-b border-white/[0.08] flex items-center gap-2 text-[11px] text-zinc-300 font-mono font-bold">
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-zinc-300" />
             <span>Medical Doctrine: AI explains. Deterministic rules classify. Doctors diagnose.</span>
           </div>
 
           {/* Message History */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-white">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#141417]/90">
             {messages.map((msg, idx) => (
               <div
                 key={idx}
@@ -763,8 +751,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 <div
                   className={`max-w-[88%] sm:max-w-[78%] rounded-2xl p-4 text-[13px] ${
                     msg.role === 'user'
-                      ? 'bg-[#0F5C4D] text-white font-medium rounded-tr-none shadow-sm'
-                      : 'bg-[#F5FAF8] border border-[#CBE0D8] text-[#11221E] rounded-tl-none shadow-2xs'
+                      ? 'bg-[#232329] text-white font-medium rounded-tr-none shadow-sm'
+                      : 'bg-white/[0.04] border border-white/[0.10] text-white rounded-tl-none shadow-2xs'
                   }`}
                 >
                   {msg.role === 'user' ? (
@@ -774,8 +762,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   )}
 
                   {msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-[#CBE0D8]">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#0F5C4D] mb-1.5 font-bold">
+                    <div className="mt-3 pt-2.5 border-t border-white/[0.10]">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-300 mb-1.5 font-bold">
                         Supporting Medical Sources:
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -785,7 +773,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                             href={s.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#C6DBD3] text-[11px] text-[#0F5C4D] font-bold hover:bg-[#EAF4F0]"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141417]/90 border border-white/[0.10] text-[11px] text-zinc-300 font-bold hover:bg-white/[0.08]"
                           >
                             <span>
                               {s.name} ({s.organization})
@@ -801,8 +789,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             ))}
 
             {isLoading && (
-              <div className="flex items-center gap-2 text-xs text-[#4C625B] p-2">
-                <Loader2 className="w-4 h-4 text-[#0F5C4D] animate-spin" />
+              <div className="flex items-center gap-2 text-xs text-zinc-400 p-2">
+                <Loader2 className="w-4 h-4 text-zinc-300 animate-spin" />
                 <span className="italic">Preparing structured clinical explanation…</span>
               </div>
             )}
@@ -810,14 +798,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {/* Suggested Prompts */}
-          <div className="px-4 py-2.5 bg-[#F4F9F7] border-t border-[#DCE8E3] flex gap-2 overflow-x-auto">
+          <div className="px-4 py-2.5 bg-white/[0.04] border-t border-white/[0.08] flex gap-2 overflow-x-auto">
             {suggestedPrompts.map((prompt, pIdx) => (
               <button
                 key={pIdx}
                 type="button"
                 onClick={() => void handleSendMessage(prompt)}
                 disabled={isLoading}
-                className="shrink-0 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#EAF4F0] text-xs text-[#11221E] border border-[#C6DBD3] transition-colors cursor-pointer font-semibold"
+                className="shrink-0 px-3.5 py-1.5 rounded-xl bg-[#141417]/90 hover:bg-white/[0.08] text-xs text-white border border-white/[0.10] transition-colors cursor-pointer font-semibold"
               >
                 {prompt}
               </button>
@@ -825,7 +813,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </div>
 
           {/* Input Area */}
-          <div className="p-4 bg-white border-t border-[#D3E2DC] flex items-center gap-3">
+          <div className="p-4 bg-[#141417]/90 border-t border-white/[0.09] flex items-center gap-3">
             <textarea
               rows={1}
               value={input}
@@ -843,14 +831,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   ? 'Apni report, kisi lab test ya doctor questions ke baare mein poochein…'
                   : 'Ask about lab test meaning, reference ranges, or doctor visit questions…'
               }
-              className="flex-1 bg-[#F8FBFA] border border-[#C6DBD3] focus:border-[#0F5C4D] rounded-xl px-4 py-2.5 text-xs text-[#11221E] placeholder:text-[#5B746C] focus:outline-none resize-none font-medium"
+              className="flex-1 bg-white/[0.03] border border-white/[0.10] focus:border-zinc-400 rounded-xl px-4 py-2.5 text-xs text-white placeholder:text-zinc-400 focus:outline-none resize-none font-medium"
               disabled={isLoading}
             />
             <button
               type="button"
               onClick={() => void handleSendMessage()}
               disabled={isLoading || !input.trim()}
-              className="p-3 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
+              className="p-3 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
               aria-label="Send message"
             >
               <Send className="w-4 h-4" />

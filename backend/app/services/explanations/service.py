@@ -23,6 +23,16 @@ PROHIBITED_DIAGNOSTIC_TERMS = [
     r"\blikely to have\b"
 ]
 
+class ConstrainedExplanation(BaseModel):
+    test_name: str
+    result_status: str
+    what_it_measures: str
+    general_context: List[str]
+    questions_for_doctor: List[str]
+    source_ids: List[str]
+    limitations: List[str]
+    language: str = "en"
+
 class ExplanationEngine:
     """
     Constrained explanation engine for LabLens.

@@ -1,10 +1,9 @@
 from datetime import datetime, timezone
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.models.models import User, ReportShare, UserRole, AuditLog
+from app.models.models import User, Report, ReportShare, UserRole, AuditLog
 from app.schemas.schemas import ShareRequest, ShareOut
 from app.services.auth.service import get_current_user, verify_report_access
 
@@ -19,9 +18,8 @@ def share_report_with_doctor(
 ):
     report = verify_report_access(report_id, current_user, db, require_write=True)
 
-    target_email = (share_req.doctor_email or "").strip().lower()
     doctor = db.query(User).filter(
-        func.lower(User.email) == target_email,
+        User.email == share_req.doctor_email,
         User.role == UserRole.DOCTOR
     ).first()
 

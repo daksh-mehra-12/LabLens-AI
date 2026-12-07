@@ -160,7 +160,7 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setClearColor('#071d22', 1);
+    renderer.setClearColor('#0A0A0B', 1);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -466,20 +466,20 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
         {/* Interactive 3D Viewport (Zero backdrop-filter over WebGL; collapsible bottom dock) */}
         <div className="lg:col-span-7 relative rounded-2xl overflow-hidden border border-[#1a525b] bg-[#071d22] min-h-[460px] flex flex-col">
           {/* Compact Top Title Strip */}
-          <div className="px-4 py-3 bg-[#05161a] border-b border-teal-400/20 flex items-center justify-between gap-2">
+          <div className="px-4 py-3 bg-[#05161a] border-b border-zinc-400/20 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
                 <Activity className="w-4 h-4 text-[#6ef7ea]" />
                 <span>3D Biomarker Organ Atlas</span>
               </h2>
-              <p className="text-[11px] text-teal-100/75">
+              <p className="text-[11px] text-zinc-200/75">
                 Drag to orbit · Click any organ system to inspect real report markers
               </p>
             </div>
             <button
               type="button"
               onClick={() => setResetTick((n) => n + 1)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d353e] hover:bg-[#134a56] text-teal-100 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0d353e] hover:bg-[#134a56] text-zinc-200 text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset View</span>
@@ -490,11 +490,11 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
           <div ref={mountRef} className="w-full h-[380px] sm:h-[420px] relative" />
 
           {/* Collapsible Bottom Control Dock (Opaque, zero backdrop-blur) */}
-          <div className="bg-[#05161a] border-t border-teal-400/20 px-4 py-2.5">
+          <div className="bg-[#05161a] border-t border-zinc-400/20 px-4 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3 text-[11px] font-mono text-teal-100">
+              <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-200">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-zinc-300" />
                   In Range
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -509,7 +509,7 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setDockExpanded((v) => !v)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-200 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer"
               >
                 <span>{dockExpanded ? 'Hide Systems' : 'Select System'}</span>
                 {dockExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
@@ -527,8 +527,8 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
                       onClick={() => setSelectedSystemId(sys.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer border ${
                         active
-                          ? 'bg-[#14b8a6] text-[#042026] border-[#6ef7ea]'
-                          : 'bg-[#0b2a32] text-teal-100 border-teal-400/20 hover:bg-[#113b46]'
+                          ? 'bg-[#14b8a6] text-white border-white/[0.10]'
+                          : 'bg-[#0b2a32] text-zinc-200 border-zinc-400/20 hover:bg-[#113b46]'
                       }`}
                     >
                       {sys.label} ({sys.parameters.length})
@@ -541,22 +541,22 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
         </div>
 
         {/* Right Clinical Inspector Panel (100% Real Report Data) */}
-        <div className="lg:col-span-5 bg-white border border-[#D3E2DC] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs">
+        <div className="lg:col-span-5 bg-[#141417]/90 border border-white/[0.09] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-2xs">
           <div className="space-y-4">
-            <div className="border-b border-[#E4EFEA] pb-3">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0F5C4D]">
+            <div className="border-b border-white/[0.10] pb-3">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-300">
                 Selected Organ System
               </span>
-              <h3 className="text-lg font-extrabold text-[#11221E] mt-0.5">
+              <h3 className="text-lg font-extrabold text-white mt-0.5">
                 {selectedSystem.label}
               </h3>
-              <p className="text-xs text-[#4C625B] mt-0.5">{selectedSystem.subtitle}</p>
+              <p className="text-xs text-zinc-400 mt-0.5">{selectedSystem.subtitle}</p>
             </div>
 
             {selectedSystem.parameters.length === 0 ? (
-              <div className="p-5 rounded-xl bg-[#F6FAF7] border border-[#D3E2DC] text-xs text-[#4C625B] space-y-2">
-                <div className="flex items-center gap-2 font-bold text-[#11221E]">
-                  <Info className="w-4 h-4 text-[#0F5C4D]" />
+              <div className="p-5 rounded-xl bg-white/[0.03] border border-white/[0.09] text-xs text-zinc-400 space-y-2">
+                <div className="flex items-center gap-2 font-bold text-white">
+                  <Info className="w-4 h-4 text-zinc-300" />
                   <span>No Extracted Markers Yet for This System</span>
                 </div>
                 <p className="leading-relaxed">
@@ -566,7 +566,7 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('upload')}
-                    className="mt-1 px-3.5 py-2 rounded-lg bg-[#0F5C4D] text-white text-xs font-bold cursor-pointer"
+                    className="mt-1 px-3.5 py-2 rounded-lg bg-[#232329] text-white text-xs font-bold cursor-pointer"
                   >
                     Upload Lab Report
                   </button>
@@ -581,13 +581,13 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
                       key={`${p.canonicalCode}-${idx}`}
                       className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
                         isFlagged
-                          ? 'bg-amber-50/70 border-amber-200'
-                          : 'bg-[#F6FAF7] border-[#DCE8E3]'
+                          ? 'bg-amber-500/12/70 border-amber-400/25'
+                          : 'bg-white/[0.03] border-white/[0.08]'
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#11221E] truncate">{p.testName}</div>
-                        <div className="text-[11px] font-mono text-[#4C625B] mt-0.5 tabular-nums">
+                        <div className="text-xs font-bold text-white truncate">{p.testName}</div>
+                        <div className="text-[11px] font-mono text-zinc-400 mt-0.5 tabular-nums">
                           {p.valueDisplay} · <span className="text-[10px]">{p.reportDate}</span>
                         </div>
                       </div>
@@ -595,8 +595,8 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
                             isFlagged
-                              ? 'bg-rose-50 text-rose-800 border-rose-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              ? 'bg-rose-500/12 text-rose-300 border-rose-400/25'
+                              : 'bg-emerald-500/12 text-emerald-300 border-emerald-400/25'
                           }`}
                         >
                           {isFlagged ? (
@@ -610,7 +610,7 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onInspectTrend(p.canonicalCode)}
-                            className="p-1.5 rounded-lg bg-white hover:bg-[#0F5C4D] text-[#0F5C4D] hover:text-white border border-[#C6DBD3] cursor-pointer"
+                            className="p-1.5 rounded-lg bg-[#141417]/90 hover:bg-[#2C2C33] text-zinc-300 hover:text-white border border-white/[0.10] cursor-pointer"
                             title="Inspect marker timeline"
                           >
                             <TrendingUp className="w-3.5 h-3.5" />
@@ -624,7 +624,7 @@ export const HealthAnatomy3DView: React.FC<HealthAnatomy3DViewProps> = ({
             )}
           </div>
 
-          <div className="pt-3 border-t border-[#E4EFEA] text-[11px] text-[#5B746C]">
+          <div className="pt-3 border-t border-white/[0.10] text-[11px] text-zinc-400">
             Visual guide linked strictly to your verified laboratory archive — not a diagnostic scan.
           </div>
         </div>

@@ -2,14 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   Send,
-  Sparkles,
+  MessageSquare,
   ExternalLink,
   ShieldAlert,
   Loader2,
   Globe,
 } from 'lucide-react';
 import { ApiClient } from '../lib/api';
-import { getGeminiHttpUrl } from '../lib/gemini';
 import { Report, ChatMessage } from '../types';
 import { RichClinicalMessage } from './RichClinicalMessage';
 
@@ -120,35 +119,32 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
         .map((m) => ({ role: m.role, content: m.content }));
 
       let replied = false;
-      const geminiChatUrl = getGeminiHttpUrl('/api/gemini/chat');
-      if (geminiChatUrl) {
-        try {
-          const res = await fetch(geminiChatUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              message: userMsg,
-              history,
-              language: selectedLang,
-              reportContext: buildCompactContext(activeReport, selectedParamId),
-              useGoogleSearch: false,
-            }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: 'assistant',
-                content: data.reply,
-                sources: Array.isArray(data.sources) ? data.sources : [],
-              },
-            ]);
-            replied = true;
-          }
-        } catch {
-          // Fallback to backend chat
+      try {
+        const res = await fetch('/api/gemini/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: userMsg,
+            history,
+            language: selectedLang,
+            reportContext: buildCompactContext(activeReport, selectedParamId),
+            useGoogleSearch: false,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: data.reply,
+              sources: Array.isArray(data.sources) ? data.sources : [],
+            },
+          ]);
+          replied = true;
         }
+      } catch {
+        // Fallback to backend chat
       }
 
       if (!replied) {
@@ -200,39 +196,38 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           onClick={() => setIsOpen(true)}
           title="Open LabLens Educational Assistant"
           aria-label="Open LabLens Educational Assistant"
-          className="group relative flex items-center justify-center w-12 h-12 rounded-2xl bg-[#0F5C4D] text-white shadow-[0_10px_28px_-6px_rgba(15,92,77,0.55)] border border-[#2ED3B7]/30 hover:bg-[#0B463B] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="group relative flex items-center justify-center w-12 h-12 rounded-2xl bg-[#18181C] text-zinc-200 shadow-[0_14px_34px_rgba(0,0,0,0.65)] border border-white/[0.14] hover:border-white/[0.26] hover:bg-[#222228] hover:text-white active:scale-95 transition-all cursor-pointer"
         >
-          <Sparkles className="w-5 h-5 text-[#7CEAD6]" />
+          <MessageSquare className="w-5 h-5 text-zinc-200" />
         </button>
       )}
 
       {isOpen && (
-        <div className="w-[92vw] sm:w-[440px] h-[590px] max-h-[85vh] flex flex-col rounded-2xl bg-white border border-[#C6DBD3] shadow-2xl overflow-hidden">
+        <div className="w-[92vw] sm:w-[440px] h-[590px] max-h-[85vh] flex flex-col rounded-2xl bg-[#121215] border border-white/[0.10] shadow-[0_32px_90px_rgba(0,0,0,0.85)] overflow-hidden">
           {/* Header with High-Contrast Visible Language Selector */}
-          <div className="p-3.5 bg-[#0A342C] border-b border-teal-400/20 flex items-center justify-between gap-2 text-white">
+          <div className="p-3.5 bg-[#0F0F11] border-b border-white/[0.08] flex items-center justify-between gap-2 text-white">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#125B4C] flex items-center justify-center text-teal-200 shrink-0">
-                <Sparkles className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-lg bg-white/[0.07] border border-white/[0.1] flex items-center justify-center text-zinc-200 shrink-0">
+                <MessageSquare className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-bold text-white text-xs sm:text-sm truncate">
+                <h3 className="font-semibold text-white text-xs sm:text-sm truncate">
                   LabLens Assistant
                 </h3>
-                <div className="text-[10px] text-teal-200 font-mono truncate">
-                  Structured Headings · Anti-Diagnosis
+                <div className="text-[10px] text-zinc-400 font-mono truncate">
+                  Structured Headings · Educational Only
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {/* Clearly Visible High-Contrast Language Selector */}
-              <div className="flex items-center bg-white border border-teal-200 rounded-lg px-2 py-1 text-[11px] text-[#0F5C4D] font-bold shadow-2xs">
-                <Globe className="w-3.5 h-3.5 text-[#0F5C4D] mr-1 shrink-0" />
+              <div className="flex items-center bg-white/[0.07] border border-white/[0.12] rounded-lg px-2 py-1 text-[11px] text-white font-medium">
+                <Globe className="w-3.5 h-3.5 text-zinc-300 mr-1 shrink-0" />
                 <select
                   aria-label="Assistant language"
                   value={selectedLang}
                   onChange={(e) => handleLangChange(e.target.value)}
-                  className="bg-white text-[#0F5C4D] font-bold focus:outline-none cursor-pointer"
+                  className="bg-transparent text-white font-medium focus:outline-none cursor-pointer [&>option]:bg-[#141417] [&>option]:text-white"
                 >
                   <option value="en">English</option>
                   <option value="hi">हिंदी (Hindi)</option>
@@ -243,7 +238,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 aria-label="Close Assistant"
               >
                 <X className="w-4 h-4" />
@@ -252,16 +247,16 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           </div>
 
           {activeReport && activeReport.parameters && activeReport.parameters.length > 0 && (
-            <div className="px-3 py-1.5 bg-[#EAF4F0] border-b border-[#CBE0D8] flex items-center justify-between text-[11px]">
-              <span className="text-[#4C625B] truncate max-w-[160px]">
-                Report: <span className="text-[#11221E] font-mono font-semibold">{activeReport.file_name}</span>
+            <div className="px-3.5 py-2 bg-[#141417] border-b border-white/[0.08] flex items-center justify-between text-[11px]">
+              <span className="text-zinc-400 truncate max-w-[160px]">
+                Report: <span className="text-white font-mono font-medium">{activeReport.file_name}</span>
               </span>
-              <div className="flex items-center gap-1">
-                <span className="text-[#4C625B] font-medium">Focus:</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-zinc-400 font-medium">Focus:</span>
                 <select
                   value={selectedParamId}
                   onChange={(e) => setSelectedParamId(e.target.value)}
-                  className="bg-white text-[#11221E] border border-[#C6DBD3] rounded px-1.5 py-0.5 text-[10px] font-semibold focus:outline-none"
+                  className="bg-white/[0.06] text-white border border-white/[0.11] rounded-md px-1.5 py-0.5 text-[10.5px] font-medium focus:outline-none [&>option]:bg-[#141417]"
                 >
                   <option value="">All Parameters</option>
                   {activeReport.parameters.map((p) => (
@@ -274,22 +269,22 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
             </div>
           )}
 
-          <div className="px-3 py-1.5 bg-[#F4F9F7] border-b border-[#DCE8E3] flex items-center gap-1.5 text-[10px] text-[#0F5C4D] font-semibold">
-            <ShieldAlert className="w-3.5 h-3.5 text-[#0F5C4D] shrink-0" />
+          <div className="px-3.5 py-1.5 bg-[#0F0F11]/80 border-b border-white/[0.07] flex items-center gap-1.5 text-[10.5px] text-zinc-400 font-medium">
+            <ShieldAlert className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
             <span>AI explains. Deterministic rules classify. Doctors diagnose.</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-[#FAFDFC]">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs bg-[#0A0A0B]">
             {messages.map((msg, index) => (
               <div
                 key={index}
                 className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
-                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs ${
+                  className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs ${
                     msg.role === 'user'
-                      ? 'bg-[#0F5C4D] text-white font-medium rounded-tr-none'
-                      : 'bg-white border border-[#CBE0D8] text-[#11221E] rounded-tl-none'
+                      ? 'bg-white text-zinc-950 font-medium rounded-tr-none'
+                      : 'bg-[#0E1522] border border-white/[0.09] text-zinc-100 rounded-tl-none'
                   }`}
                 >
                   {msg.role === 'user' ? (
@@ -299,9 +294,9 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                   )}
 
                   {msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-2.5 pt-2 border-t border-[#DCE8E3] space-y-1">
-                      <div className="text-[10px] font-bold text-[#0F5C4D] uppercase tracking-wider font-mono">
-                        Sources:
+                    <div className="mt-2.5 pt-2 border-t border-white/[0.08] space-y-1">
+                      <div className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider font-mono">
+                        Sources
                       </div>
                       {msg.sources.map((src, sIdx) => (
                         <a
@@ -309,7 +304,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                           href={src.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-1 text-[10px] text-[#0F5C4D] font-semibold hover:underline"
+                          className="flex items-center gap-1 text-[10.5px] text-zinc-300 font-medium hover:underline"
                         >
                           <span>{src.name}</span>
                           <ExternalLink className="w-2.5 h-2.5" />
@@ -322,29 +317,29 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
             ))}
 
             {isLoading && (
-              <div className="flex items-center gap-2 text-xs text-[#4C625B] p-2">
-                <Loader2 className="w-4 h-4 text-[#0F5C4D] animate-spin" />
+              <div className="flex items-center gap-2 text-xs text-zinc-400 p-2">
+                <Loader2 className="w-4 h-4 text-zinc-300 animate-spin" />
                 <span className="italic">Preparing structured explanation…</span>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="px-3 py-2 bg-[#EEF6F3] border-t border-[#DCE8E3] flex gap-1.5 overflow-x-auto">
+          <div className="px-3 py-2 bg-[#0F0F11] border-t border-white/[0.07] flex gap-1.5 overflow-x-auto">
             {quickPrompts.map((prompt, pIdx) => (
               <button
                 key={pIdx}
                 type="button"
                 onClick={() => void handleSendMessage(prompt)}
                 disabled={isLoading}
-                className="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-[#EAF4F0] border border-[#C6DBD3] text-[10.5px] text-[#11221E] font-semibold cursor-pointer"
+                className="shrink-0 px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.10] text-[10.5px] text-zinc-200 font-medium cursor-pointer transition-colors"
               >
                 {prompt}
               </button>
             ))}
           </div>
 
-          <div className="p-3 bg-white border-t border-[#DCE8E3] flex items-center gap-2">
+          <div className="p-3 bg-[#121215] border-t border-white/[0.08] flex items-center gap-2">
             <input
               type="text"
               value={input}
@@ -362,14 +357,14 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
                   ? 'Apni report ya test ke baare mein poochein…'
                   : 'Ask about report terminology or doctor questions…'
               }
-              className="flex-1 bg-[#F4F8F6] border border-[#C6DBD3] focus:border-[#0F5C4D] rounded-xl px-3 py-2 text-xs text-[#11221E] placeholder:text-[#5B746C] focus:outline-none"
+              className="flex-1 bg-white/[0.05] border border-white/[0.11] focus:border-zinc-400 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
               disabled={isLoading}
             />
             <button
               type="button"
               onClick={() => void handleSendMessage()}
               disabled={isLoading || !input.trim()}
-              className="p-2 rounded-xl bg-[#0F5C4D] text-white disabled:opacity-40 hover:bg-[#0B463B] cursor-pointer"
+              className="p-2 rounded-xl bg-white text-zinc-950 disabled:opacity-40 hover:bg-white cursor-pointer transition-colors"
               aria-label="Send message"
             >
               <Send className="w-4 h-4" />

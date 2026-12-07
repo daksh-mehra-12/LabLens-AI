@@ -683,27 +683,27 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
 
   if (loading && allSeries.length === 0) {
     return (
-      <div className="bg-white border border-[#A5BEB0]/60 rounded-2xl p-12 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-[#204D3B] border-t-transparent rounded-full animate-spin mb-3" />
-        <p className="text-xs font-medium text-[#52635B]">Loading longitudinal parameter history...</p>
+      <div className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl p-12 text-center">
+        <div className="inline-block w-6 h-6 border-2 border-white/[0.18] border-t-transparent rounded-full animate-spin mb-3" />
+        <p className="text-xs font-medium text-zinc-400">Loading longitudinal parameter history...</p>
       </div>
     );
   }
 
   if (allSeries.length === 0) {
     return (
-      <div className="bg-white border border-[#A5BEB0]/60 rounded-2xl p-10 text-center space-y-3">
-        <div className="w-12 h-12 rounded-xl bg-[#E5EEE6] text-[#204D3B] flex items-center justify-center mx-auto">
+      <div className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl p-10 text-center space-y-3">
+        <div className="w-12 h-12 rounded-xl bg-white/[0.05] text-zinc-300 flex items-center justify-center mx-auto">
           <TrendingUp className="w-6 h-6" />
         </div>
-        <h3 className="text-base font-bold text-[#25292B]">No Longitudinal Readings Recorded Yet</h3>
-        <p className="text-xs text-[#52635B] max-w-md mx-auto leading-relaxed">
+        <h3 className="text-base font-bold text-white">No Longitudinal Readings Recorded Yet</h3>
+        <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
           Upload one or more laboratory reports to track biomarker values over time with printed reference intervals and shift analytics.
         </p>
         {onNavigateTab && (
           <button
             onClick={() => onNavigateTab('upload')}
-            className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#204D3B] hover:bg-[#193d2f] text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#232329] hover:bg-[#193d2f] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Upload Laboratory Report
           </button>
@@ -715,30 +715,30 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
   return (
     <div className="space-y-4 pb-8">
       {/* Header Strip + Provider Data Export Controls */}
-      <div className="bg-white border border-[#A5BEB0]/60 rounded-2xl px-5 py-4 space-y-3">
+      <div className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl px-5 py-4 space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
-            <p className="text-[10.5px] font-mono font-semibold uppercase tracking-widest text-[#204D3B]">
+            <p className="text-[10.5px] font-mono font-semibold uppercase tracking-widest text-zinc-300">
               Longitudinal Biomarker Progression
             </p>
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#25292B] tracking-tight mt-0.5">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5">
               Health Timeline & Predictive Trend Analysis
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2.5 text-xs font-mono text-[#52635B] mr-1">
+            <div className="flex items-center gap-2.5 text-xs font-mono text-zinc-400 mr-1">
               <span>
-                <strong className="text-[#25292B] tabular-nums">{reports.length}</strong> Report{reports.length !== 1 ? 's' : ''}
+                <strong className="text-white tabular-nums">{reports.length}</strong> Report{reports.length !== 1 ? 's' : ''}
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                <strong className="text-[#25292B] tabular-nums">{allSeries.length}</strong> Markers
+                <strong className="text-white tabular-nums">{allSeries.length}</strong> Markers
               </span>
             </div>
 
             <div
-              className="inline-flex rounded-xl border border-[#A5BEB0]/70 bg-[#F6FAF7] p-0.5 text-[11px] font-semibold"
+              className="inline-flex rounded-xl border border-white/[0.11]/70 bg-white/[0.03] p-0.5 text-[11px] font-semibold"
               role="group"
               aria-label="Export biomarker scope"
             >
@@ -747,7 +747,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 data-testid="export-scope-all"
                 onClick={() => setExportScope('all')}
                 className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  exportScope === 'all' ? 'bg-[#204D3B] text-white' : 'text-[#52635B] hover:text-[#25292B]'
+                  exportScope === 'all' ? 'bg-[#232329] text-white' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 All Markers
@@ -757,7 +757,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 data-testid="export-scope-selected"
                 onClick={() => setExportScope('selected')}
                 className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  exportScope === 'selected' ? 'bg-[#204D3B] text-white' : 'text-[#52635B] hover:text-[#25292B]'
+                  exportScope === 'selected' ? 'bg-[#232329] text-white' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 Selected
@@ -768,9 +768,9 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
               type="button"
               data-testid="timeline-export-json-btn"
               onClick={() => handleExportProviderData('json')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#204D3B] hover:bg-[#193d2f] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#232329] hover:bg-[#193d2f] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileJson className="w-3.5 h-3.5 text-teal-200" />
+              <FileJson className="w-3.5 h-3.5 text-zinc-300" />
               <span>Export JSON</span>
             </button>
 
@@ -778,9 +778,9 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
               type="button"
               data-testid="timeline-export-csv-btn"
               onClick={() => handleExportProviderData('csv')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4F8F6] hover:bg-[#E5EEE6] border border-[#A5BEB0]/80 text-[#25292B] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.11]/80 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[#204D3B]" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-zinc-300" />
               <span>Export CSV</span>
             </button>
           </div>
@@ -790,16 +790,16 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
           <div
             role="status"
             data-testid="timeline-export-notice"
-            className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center justify-between gap-2"
+            className="px-3.5 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/25 text-emerald-200 text-xs font-medium flex items-center justify-between gap-2"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="truncate">{exportNotice}</span>
             </div>
             <button
               type="button"
               onClick={() => setExportNotice(null)}
-              className="text-[11px] font-bold text-emerald-800 hover:underline shrink-0 cursor-pointer"
+              className="text-[11px] font-bold text-emerald-300 hover:underline shrink-0 cursor-pointer"
             >
               Dismiss
             </button>
@@ -810,23 +810,23 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
       {/* Main Split Workspace: Parameter Navigator + Recharts Visualization */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Sidebar: Parameter Selector */}
-        <aside className="lg:col-span-4 bg-white border border-[#A5BEB0]/60 rounded-2xl p-4 space-y-3.5">
+        <aside className="lg:col-span-4 bg-[#141417]/90 border border-white/[0.10] rounded-2xl p-4 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#25292B]">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
               Lab Parameters ({filteredSeries.length})
             </h3>
-            <span className="text-[11px] font-mono text-[#52635B]">Select to plot</span>
+            <span className="text-[11px] font-mono text-zinc-400">Select to plot</span>
           </div>
 
           {/* Search */}
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#52635B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search HbA1c, Hemoglobin, LDL..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#F6FAF7] border border-[#A5BEB0]/70 text-xs text-[#25292B] placeholder:text-[#52635B]/70 focus:outline-none focus:border-[#204D3B]"
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.11]/70 text-xs text-white placeholder:text-zinc-500/70 focus:outline-none focus:border-zinc-400"
             />
           </div>
 
@@ -842,8 +842,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                     onClick={() => setActiveCategory(cat)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#204D3B] text-white'
-                        : 'bg-[#F3F7F4] text-[#52635B] hover:bg-[#E5EEE6] hover:text-[#25292B]'
+                        ? 'bg-[#232329] text-white'
+                        : 'bg-white/[0.03] text-zinc-400 hover:bg-white/[0.08] hover:text-white'
                     }`}
                   >
                     {cat}
@@ -854,9 +854,9 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
           </div>
 
           {/* Scrollable Parameter List */}
-          <div className="max-h-[470px] overflow-y-auto divide-y divide-[#E5EEE6] pr-1">
+          <div className="max-h-[470px] overflow-y-auto divide-y divide-white/[0.08] pr-1">
             {filteredSeries.length === 0 ? (
-              <p className="py-8 text-center text-xs text-[#52635B]">
+              <p className="py-8 text-center text-xs text-zinc-400">
                 No parameters match "{searchQuery}".
               </p>
             ) : (
@@ -875,8 +875,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                     }}
                     className={`w-full text-left py-3 px-3 rounded-xl transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                       isSelected
-                        ? 'bg-[#204D3B] text-white'
-                        : 'hover:bg-[#F3F7F4] text-[#25292B]'
+                        ? 'bg-[#232329] text-white'
+                        : 'hover:bg-white/[0.03] text-white'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
@@ -884,13 +884,13 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         <span className="text-xs font-bold truncate">{ser.test_name}</span>
                         {hasTriggeredAlert && (
                           <BellRing
-                            className={`w-3 h-3 shrink-0 ${isSelected ? 'text-rose-200' : 'text-rose-600'}`}
+                            className={`w-3 h-3 shrink-0 ${isSelected ? 'text-rose-200' : 'text-rose-400'}`}
                           />
                         )}
                       </div>
                       <div
                         className={`text-[10px] font-mono mt-0.5 flex items-center gap-1.5 ${
-                          isSelected ? 'text-[#C8DDD0]' : 'text-[#52635B]'
+                          isSelected ? 'text-[#C8DDD0]' : 'text-zinc-400'
                         }`}
                       >
                         <span className="truncate">{ser.category}</span>
@@ -910,7 +910,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                     <div className="text-right shrink-0 font-mono tabular-nums">
                       <div className="text-xs font-bold">
                         {latest?.value}{' '}
-                        <span className={`text-[10px] font-normal ${isSelected ? 'text-[#C8DDD0]' : 'text-[#52635B]'}`}>
+                        <span className={`text-[10px] font-normal ${isSelected ? 'text-[#C8DDD0]' : 'text-zinc-400'}`}>
                           {ser.unit}
                         </span>
                       </div>
@@ -921,21 +921,21 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                               isSelected
                                 ? 'text-emerald-200'
                                 : ser.trend_direction === 'increasing'
-                                ? 'text-amber-700'
+                                ? 'text-amber-300'
                                 : ser.trend_direction === 'decreasing'
-                                ? 'text-sky-700'
-                                : 'text-[#52635B]'
+                                ? 'text-sky-300'
+                                : 'text-zinc-400'
                             }
                           >
                             {ser.delta > 0 ? `+${ser.delta}` : ser.delta}
                           </span>
                         ) : (
-                          <span className={isSelected ? 'text-[#C8DDD0]' : 'text-[#52635B]'}>Single</span>
+                          <span className={isSelected ? 'text-[#C8DDD0]' : 'text-zinc-400'}>Single</span>
                         )}
                         {isOutOfRange && (
                           <span
                             className={`font-sans font-semibold ${
-                              isSelected ? 'text-amber-200' : 'text-rose-700'
+                              isSelected ? 'text-amber-200' : 'text-rose-300'
                             }`}
                           >
                             · {latest.status === 'Above Range' ? 'High' : latest.status === 'Below Range' ? 'Low' : 'Check'}
@@ -955,19 +955,19 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
           {primarySeries && latestPoint && baselinePoint && (
             <>
               {/* Main Chart Card */}
-              <div className="bg-white border border-[#A5BEB0]/60 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl p-5 sm:p-6 space-y-5">
                 {/* Title + Controls */}
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-extrabold text-[#25292B] tracking-tight">
+                      <h3 className="text-lg font-extrabold text-white tracking-tight">
                         {primarySeries.test_name}
                       </h3>
-                      <span className="text-xs font-mono text-[#52635B]">
+                      <span className="text-xs font-mono text-zinc-400">
                         ({primarySeries.unit || 'no unit'})
                       </span>
                     </div>
-                    <p className="text-xs text-[#52635B] mt-0.5 font-mono truncate">
+                    <p className="text-xs text-zinc-400 mt-0.5 font-mono truncate">
                       {primarySeries.canonical_code} · {primarySeries.category}
                       {refBounds.low !== null || refBounds.high !== null
                         ? ` · Ref: ${refBounds.low ?? '—'}–${refBounds.high ?? '—'} ${primarySeries.unit}`
@@ -978,7 +978,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                   {/* Chart Style, Predictive Trend, Reference Band & Custom Alert Controls */}
                   <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                     <div
-                      className="inline-flex rounded-xl border border-[#A5BEB0]/70 bg-[#F6FAF7] p-0.5 text-[11px] font-semibold"
+                      className="inline-flex rounded-xl border border-white/[0.11]/70 bg-white/[0.03] p-0.5 text-[11px] font-semibold"
                       role="group"
                       aria-label="Chart visualization mode"
                     >
@@ -987,7 +987,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         data-testid="chart-mode-area"
                         onClick={() => setChartType('area')}
                         className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
-                          chartType === 'area' ? 'bg-[#204D3B] text-white' : 'text-[#52635B] hover:text-[#25292B]'
+                          chartType === 'area' ? 'bg-[#232329] text-white' : 'text-zinc-400 hover:text-white'
                         }`}
                       >
                         Area
@@ -997,7 +997,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         data-testid="chart-mode-sparkline"
                         onClick={() => setChartType('sparkline')}
                         className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
-                          chartType === 'sparkline' ? 'bg-[#204D3B] text-white' : 'text-[#52635B] hover:text-[#25292B]'
+                          chartType === 'sparkline' ? 'bg-[#232329] text-white' : 'text-zinc-400 hover:text-white'
                         }`}
                       >
                         Sparkline
@@ -1007,7 +1007,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         data-testid="chart-mode-line"
                         onClick={() => setChartType('line')}
                         className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
-                          chartType === 'line' ? 'bg-[#204D3B] text-white' : 'text-[#52635B] hover:text-[#25292B]'
+                          chartType === 'line' ? 'bg-[#232329] text-white' : 'text-zinc-400 hover:text-white'
                         }`}
                       >
                         Line
@@ -1021,8 +1021,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         onClick={() => setShowPredictiveTrend((v) => !v)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           showPredictiveTrend
-                            ? 'bg-violet-50 border-violet-300 text-violet-900'
-                            : 'bg-white border-[#A5BEB0]/70 text-[#52635B] hover:text-[#25292B]'
+                            ? 'bg-violet-500/12 border-violet-400/30 text-violet-200'
+                            : 'bg-[#141417]/90 border-white/[0.11]/70 text-zinc-400 hover:text-white'
                         }`}
                       >
                         <Sparkles className="w-3.5 h-3.5" />
@@ -1038,8 +1038,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                           onClick={() => setShowRefBand((v) => !v)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             showRefBand
-                              ? 'bg-[#E5EEE6] border-[#204D3B]/40 text-[#204D3B]'
-                              : 'bg-white border-[#A5BEB0]/70 text-[#52635B]'
+                              ? 'bg-white/[0.05] border-white/[0.16] text-zinc-300'
+                              : 'bg-[#141417]/90 border-white/[0.11]/70 text-zinc-400'
                           }`}
                         >
                           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1054,10 +1054,10 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         onClick={() => onOpenAlertSetup(primarySeries.canonical_code)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           matchingAlertEval?.isTriggered
-                            ? 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                            ? 'bg-rose-500/12 border-rose-400/30 text-rose-300 hover:bg-rose-500/25'
                             : matchingAlertRule
-                            ? 'bg-[#E5EEE6] border-[#204D3B]/40 text-[#204D3B] hover:bg-[#d8e7da]'
-                            : 'bg-white border-[#A5BEB0]/70 text-[#25292B] hover:bg-[#F3F7F4]'
+                            ? 'bg-white/[0.05] border-white/[0.16] text-zinc-300 hover:bg-white/[0.08]'
+                            : 'bg-[#141417]/90 border-white/[0.11]/70 text-white hover:bg-white/[0.03]'
                         }`}
                       >
                         <BellRing className="w-3.5 h-3.5" />
@@ -1074,56 +1074,56 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 </div>
 
                 {/* Unboxed KPI Summary Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-y border-[#E5EEE6]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-y border-white/[0.08]">
                   <div>
-                    <div className="text-[11px] font-medium text-[#52635B]">Latest Reading</div>
-                    <div className="text-xl font-extrabold text-[#25292B] font-mono tabular-nums mt-0.5">
+                    <div className="text-[11px] font-medium text-zinc-400">Latest Reading</div>
+                    <div className="text-xl font-extrabold text-white font-mono tabular-nums mt-0.5">
                       {latestPoint.value}{' '}
-                      <span className="text-xs font-semibold text-[#52635B]">{latestPoint.unit}</span>
+                      <span className="text-xs font-semibold text-zinc-400">{latestPoint.unit}</span>
                     </div>
                     <div className="text-[11px] mt-0.5 flex items-center gap-1">
                       {latestPoint.status === 'In Range' ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="text-emerald-700 font-semibold">In Range</span>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-emerald-300 font-semibold">In Range</span>
                         </>
                       ) : (
                         <>
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                          <span className="text-amber-800 font-semibold">{latestPoint.status}</span>
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                          <span className="text-amber-300 font-semibold">{latestPoint.status}</span>
                         </>
                       )}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-[11px] font-medium text-[#52635B]">Baseline Reading</div>
-                    <div className="text-xl font-extrabold text-[#25292B] font-mono tabular-nums mt-0.5">
+                    <div className="text-[11px] font-medium text-zinc-400">Baseline Reading</div>
+                    <div className="text-xl font-extrabold text-white font-mono tabular-nums mt-0.5">
                       {baselinePoint.value}{' '}
-                      <span className="text-xs font-semibold text-[#52635B]">{baselinePoint.unit}</span>
+                      <span className="text-xs font-semibold text-zinc-400">{baselinePoint.unit}</span>
                     </div>
-                    <div className="text-[11px] text-[#52635B] font-mono mt-0.5">
+                    <div className="text-[11px] text-zinc-400 font-mono mt-0.5">
                       {formatShortDate(baselinePoint.report_date)}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-[11px] font-medium text-[#52635B]">Net Shift</div>
+                    <div className="text-[11px] font-medium text-zinc-400">Net Shift</div>
                     {primarySeries.delta !== null ? (
                       <>
-                        <div className="text-xl font-extrabold font-mono tabular-nums mt-0.5 flex items-center gap-1 text-[#25292B]">
+                        <div className="text-xl font-extrabold font-mono tabular-nums mt-0.5 flex items-center gap-1 text-white">
                           {primarySeries.trend_direction === 'increasing' ? (
-                            <ArrowUpRight className="w-4 h-4 text-amber-600" />
+                            <ArrowUpRight className="w-4 h-4 text-amber-400" />
                           ) : primarySeries.trend_direction === 'decreasing' ? (
-                            <ArrowDownRight className="w-4 h-4 text-sky-600" />
+                            <ArrowDownRight className="w-4 h-4 text-sky-400" />
                           ) : (
-                            <Minus className="w-4 h-4 text-[#52635B]" />
+                            <Minus className="w-4 h-4 text-zinc-400" />
                           )}
                           <span>
                             {primarySeries.delta > 0 ? `+${primarySeries.delta}` : primarySeries.delta}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#52635B] font-mono mt-0.5 tabular-nums">
+                        <div className="text-[11px] text-zinc-400 font-mono mt-0.5 tabular-nums">
                           {primarySeries.latest_percent_change !== null
                             ? `${primarySeries.latest_percent_change > 0 ? '+' : ''}${primarySeries.latest_percent_change}% overall`
                             : 'Across period'}
@@ -1131,21 +1131,21 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <div className="text-xl font-extrabold font-mono text-[#52635B] mt-0.5">—</div>
-                        <div className="text-[11px] text-[#52635B] mt-0.5">Needs 2+ reports</div>
+                        <div className="text-xl font-extrabold font-mono text-zinc-400 mt-0.5">—</div>
+                        <div className="text-[11px] text-zinc-400 mt-0.5">Needs 2+ reports</div>
                       </>
                     )}
                   </div>
 
                   <div>
-                    <div className="text-[11px] font-medium text-[#52635B]">Recorded Span</div>
-                    <div className="text-xl font-extrabold text-[#25292B] font-mono tabular-nums mt-0.5">
+                    <div className="text-[11px] font-medium text-zinc-400">Recorded Span</div>
+                    <div className="text-xl font-extrabold text-white font-mono tabular-nums mt-0.5">
                       {primarySeries.count}
-                      <span className="text-xs font-semibold text-[#52635B] ml-1">
+                      <span className="text-xs font-semibold text-zinc-400 ml-1">
                         {primarySeries.count === 1 ? 'entry' : 'entries'}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#52635B] font-mono mt-0.5 truncate">
+                    <div className="text-[11px] text-zinc-400 font-mono mt-0.5 truncate">
                       Latest: {formatShortDate(latestPoint.report_date)}
                     </div>
                   </div>
@@ -1153,8 +1153,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
 
                 {/* Clinical Notices (Unit Mismatch or Single Reading) */}
                 {primarySeries.hasUnitMismatch && (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-400/30 text-amber-950 text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
                     <span>
                       <strong>Unit difference detected across labs:</strong> Reports for this parameter recorded different measurement units. Verify unit equivalence before interpreting slope magnitude.
                     </span>
@@ -1162,8 +1162,8 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 )}
 
                 {primarySeries.count === 1 && (
-                  <div className="p-3 rounded-xl bg-[#F3F7F4] border border-[#A5BEB0]/60 text-[#25292B] text-xs flex items-start gap-2">
-                    <Info className="w-4 h-4 text-[#204D3B] shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.10] text-white text-xs flex items-start gap-2">
+                    <Info className="w-4 h-4 text-zinc-300 shrink-0 mt-0.5" />
                     <span>
                       Only 1 verified reading is recorded for <strong>{primarySeries.test_name}</strong>. Showing your actual measurement against its printed reference range — upload a follow-up report to generate a multi-point progression curve.
                     </span>
@@ -1175,10 +1175,10 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                   <div
                     role="alert"
                     data-testid="timeline-triggered-alert-banner"
-                    className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 text-xs flex items-start justify-between gap-3"
+                    className="p-3 rounded-xl bg-rose-500/12 border border-rose-400/25 text-rose-950 text-xs flex items-start justify-between gap-3"
                   >
                     <div className="flex items-start gap-2">
-                      <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+                      <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
                       <span>
                         <strong>Custom Alert Triggered:</strong> {matchingAlertEval.summary}
                       </span>
@@ -1187,7 +1187,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenAlertSetup(primarySeries.canonical_code)}
-                        className="text-[11px] font-bold text-rose-800 hover:underline shrink-0 cursor-pointer"
+                        className="text-[11px] font-bold text-rose-300 hover:underline shrink-0 cursor-pointer"
                       >
                         Manage Rule
                       </button>
@@ -1200,25 +1200,25 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                   <div
                     ref={chartContainerRef}
                     data-testid="recharts-sparkline-spotlight"
-                    className="rounded-xl bg-[#FAFDFB] border border-[#E5EEE6] p-4 sm:p-5 space-y-4"
+                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 sm:p-5 space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2 text-[#204D3B] font-semibold">
+                      <div className="flex items-center gap-2 text-zinc-300 font-semibold">
                         <Activity className="w-4 h-4" />
                         <span>Recharts Sparkline Trajectory</span>
                       </div>
                       {sparklineStats && (
-                        <div className="flex items-center gap-3 font-mono text-[11px] text-[#52635B] tabular-nums">
+                        <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400 tabular-nums">
                           <span>
-                            Min <strong className="text-[#25292B]">{sparklineStats.min}</strong>
+                            Min <strong className="text-white">{sparklineStats.min}</strong>
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>
-                            Avg <strong className="text-[#25292B]">{sparklineStats.avg}</strong>
+                            Avg <strong className="text-white">{sparklineStats.avg}</strong>
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>
-                            Max <strong className="text-[#25292B]">{sparklineStats.max}</strong> {primarySeries.unit}
+                            Max <strong className="text-white">{sparklineStats.max}</strong> {primarySeries.unit}
                           </span>
                         </div>
                       )}
@@ -1256,28 +1256,28 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                               const row = payload[0]?.payload;
                               if (!row) return null;
                               return (
-                                <div className="bg-white border border-[#A5BEB0] rounded-xl shadow-md px-3 py-2 text-xs font-mono space-y-0.5">
-                                  <div className="text-[10px] text-[#52635B]">{row.report_date}</div>
+                                <div className="bg-[#141417]/90 border border-white/[0.11] rounded-xl shadow-md px-3 py-2 text-xs font-mono space-y-0.5">
+                                  <div className="text-[10px] text-zinc-400">{row.report_date}</div>
                                   {row.isProjected ? (
                                     <>
-                                      <div className="font-extrabold text-indigo-800 tabular-nums">
+                                      <div className="font-extrabold text-violet-300 tabular-nums">
                                         {row.projectedTrend} {row.unit} (Projected)
                                       </div>
-                                      <div className="text-[10px] font-sans font-semibold text-violet-700">
+                                      <div className="text-[10px] font-sans font-semibold text-violet-300">
                                         {row.status}
                                       </div>
                                     </>
                                   ) : (
                                     <>
-                                      <div className="font-extrabold text-[#25292B] tabular-nums">
+                                      <div className="font-extrabold text-white tabular-nums">
                                         {row.primaryValue} {row.unit}
                                       </div>
                                       {showPredictiveTrend && typeof row.movingAverage === 'number' && (
-                                        <div className="text-[10px] text-violet-700 font-semibold tabular-nums">
+                                        <div className="text-[10px] text-violet-300 font-semibold tabular-nums">
                                           Moving Avg: {row.movingAverage} {row.unit}
                                         </div>
                                       )}
-                                      <div className="text-[10px] font-sans font-semibold text-[#52635B]">
+                                      <div className="text-[10px] font-sans font-semibold text-zinc-400">
                                         {row.status}
                                       </div>
                                     </>
@@ -1335,7 +1335,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                 isPrimary={true}
                               />
                             )}
-                            activeDot={{ r: 6, stroke: '#204D3B', strokeWidth: 2, fill: '#FFFFFF' }}
+                            activeDot={{ r: 6, stroke: '#A1A1AA', strokeWidth: 2, fill: '#FFFFFF' }}
                           />
                           {showPredictiveTrend &&
                             activeOverlays.length === 0 &&
@@ -1372,7 +1372,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 ) : (
                   <div
                     ref={chartContainerRef}
-                    className="h-[310px] w-full rounded-xl bg-[#FAFDFB] border border-[#E5EEE6] p-3"
+                    className="h-[310px] w-full rounded-xl bg-white/[0.03] border border-white/[0.08] p-3"
                   >
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={chartRows} margin={{ top: 14, right: 44, left: 4, bottom: 8 }}>
@@ -1410,10 +1410,10 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                             if (!row) return null;
 
                             return (
-                              <div className="bg-white border border-[#A5BEB0] rounded-xl shadow-lg p-3 text-xs min-w-[220px] space-y-1.5">
-                                <div className="flex items-center justify-between gap-3 border-b border-[#E5EEE6] pb-1.5">
-                                  <span className="font-bold text-[#25292B] font-mono">{row.report_date}</span>
-                                  <span className="text-[10px] text-[#52635B] truncate max-w-[140px]">
+                              <div className="bg-[#141417]/90 border border-white/[0.11] rounded-xl shadow-lg p-3 text-xs min-w-[220px] space-y-1.5">
+                                <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-1.5">
+                                  <span className="font-bold text-white font-mono">{row.report_date}</span>
+                                  <span className="text-[10px] text-zinc-400 truncate max-w-[140px]">
                                     {row.lab_name}
                                   </span>
                                 </div>
@@ -1422,67 +1422,67 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                   row.isProjected ? (
                                     <>
                                       <div className="flex items-baseline justify-between gap-4">
-                                        <span className="text-indigo-800 font-semibold">Projected Next</span>
-                                        <span className="font-extrabold font-mono tabular-nums text-indigo-900 text-sm">
+                                        <span className="text-violet-300 font-semibold">Projected Next</span>
+                                        <span className="font-extrabold font-mono tabular-nums text-violet-200 text-sm">
                                           {row.projectedTrend} {row.unit}
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between text-[11px]">
-                                        <span className="text-[#52635B]">Projected Zone</span>
+                                        <span className="text-zinc-400">Projected Zone</span>
                                         <span
                                           className={`font-bold ${
-                                            row.status === 'In Range' ? 'text-emerald-700' : 'text-rose-700'
+                                            row.status === 'In Range' ? 'text-emerald-300' : 'text-rose-300'
                                           }`}
                                         >
                                           {row.status}
                                         </span>
                                       </div>
-                                      <div className="text-[10px] text-[#6B6488] pt-1 border-t border-[#E5EEE6]">
+                                      <div className="text-[10px] text-zinc-400 pt-1 border-t border-white/[0.08]">
                                         Estimated from moving-average slope
                                       </div>
                                     </>
                                   ) : (
                                     <>
                                       <div className="flex items-baseline justify-between gap-4">
-                                        <span className="text-[#52635B]">{primarySeries.test_name}</span>
-                                        <span className="font-extrabold font-mono tabular-nums text-[#25292B] text-sm">
+                                        <span className="text-zinc-400">{primarySeries.test_name}</span>
+                                        <span className="font-extrabold font-mono tabular-nums text-white text-sm">
                                           {row.primaryValue} {row.unit}
                                         </span>
                                       </div>
                                       {showPredictiveTrend && typeof row.movingAverage === 'number' && (
                                         <div className="flex items-center justify-between text-[11px]">
-                                          <span className="text-violet-700 font-semibold">
+                                          <span className="text-violet-300 font-semibold">
                                             Moving Avg ({predictiveTrend?.effectiveWindow}-pt)
                                           </span>
-                                          <span className="font-mono font-bold text-violet-900 tabular-nums">
+                                          <span className="font-mono font-bold text-violet-200 tabular-nums">
                                             {row.movingAverage} {row.unit}
                                           </span>
                                         </div>
                                       )}
                                       <div className="flex items-center justify-between text-[11px]">
-                                        <span className="text-[#52635B]">Printed Ref</span>
-                                        <span className="font-mono text-[#25292B]">
+                                        <span className="text-zinc-400">Printed Ref</span>
+                                        <span className="font-mono text-white">
                                           {row.range_low ?? '?'} – {row.range_high ?? '?'} {row.unit}
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between text-[11px]">
-                                        <span className="text-[#52635B]">Classification</span>
+                                        <span className="text-zinc-400">Classification</span>
                                         <span
                                           className={`font-bold ${
                                             row.status === 'In Range'
-                                              ? 'text-emerald-700'
+                                              ? 'text-emerald-300'
                                               : row.status === 'Above Range'
-                                              ? 'text-rose-700'
-                                              : 'text-amber-700'
+                                              ? 'text-rose-300'
+                                              : 'text-amber-300'
                                           }`}
                                         >
                                           {row.status}
                                         </span>
                                       </div>
                                       {row.stepDelta !== null && row.stepDelta !== undefined && (
-                                        <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[#E5EEE6]">
-                                          <span className="text-[#52635B]">vs. Prior Reading</span>
-                                          <span className="font-mono font-bold text-[#204D3B] tabular-nums">
+                                        <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/[0.08]">
+                                          <span className="text-zinc-400">vs. Prior Reading</span>
+                                          <span className="font-mono font-bold text-zinc-300 tabular-nums">
                                             {row.stepDelta > 0 ? `+${row.stepDelta}` : row.stepDelta} {row.unit}
                                           </span>
                                         </div>
@@ -1493,14 +1493,14 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                   <div className="space-y-1">
                                     {payload.map((entry: any, i: number) => (
                                       <div key={i} className="flex items-center justify-between gap-4">
-                                        <span className="flex items-center gap-1.5 text-[#25292B] font-medium">
+                                        <span className="flex items-center gap-1.5 text-white font-medium">
                                           <span
                                             className="w-2.5 h-2.5 rounded-full inline-block"
                                             style={{ backgroundColor: entry.color }}
                                           />
                                           {entry.name}
                                         </span>
-                                        <span className="font-mono font-bold tabular-nums text-[#25292B]">
+                                        <span className="font-mono font-bold tabular-nums text-white">
                                           {entry.value} {primarySeries.unit}
                                         </span>
                                       </div>
@@ -1612,7 +1612,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                 isPrimary={true}
                               />
                             )}
-                            activeDot={{ r: 7, stroke: '#204D3B', strokeWidth: 2, fill: '#FFFFFF' }}
+                            activeDot={{ r: 7, stroke: '#A1A1AA', strokeWidth: 2, fill: '#FFFFFF' }}
                           />
                         ) : (
                           <Line
@@ -1631,7 +1631,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                 isPrimary={activeOverlays.length === 0}
                               />
                             )}
-                            activeDot={{ r: 7, stroke: '#204D3B', strokeWidth: 2, fill: '#FFFFFF' }}
+                            activeDot={{ r: 7, stroke: '#A1A1AA', strokeWidth: 2, fill: '#FFFFFF' }}
                           />
                         )}
 
@@ -1689,7 +1689,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 )}
 
                 {/* Chart Legend Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#52635B]">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-400">
                   <div className="flex flex-wrap items-center gap-4">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
@@ -1707,11 +1707,11 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                       activeOverlays.length === 0 &&
                       predictiveTrend?.hasEnoughPoints && (
                         <>
-                          <span className="inline-flex items-center gap-1.5 text-violet-800 font-semibold">
+                          <span className="inline-flex items-center gap-1.5 text-violet-300 font-semibold">
                             <span className="w-4 border-t-2 border-dashed border-violet-600 inline-block" />
                             Moving Avg ({predictiveTrend.effectiveWindow}-pt)
                           </span>
-                          <span className="inline-flex items-center gap-1.5 text-indigo-800 font-semibold">
+                          <span className="inline-flex items-center gap-1.5 text-violet-300 font-semibold">
                             <span className="w-4 border-t-2 border-dotted border-indigo-600 inline-block" />
                             Projected Shift
                           </span>
@@ -1728,7 +1728,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         </span>
                       )}
                     {matchingAlertRule && activeOverlays.length === 0 && (
-                      <span className="inline-flex items-center gap-1.5 text-rose-700 font-semibold">
+                      <span className="inline-flex items-center gap-1.5 text-rose-300 font-semibold">
                         <span className="w-3.5 border-t-2 border-dashed border-rose-600 inline-block" />
                         Custom Alert Threshold
                       </span>
@@ -1743,23 +1743,23 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 {showPredictiveTrend && activeOverlays.length === 0 && predictiveTrend && (
                   <div
                     data-testid="predictive-trend-panel"
-                    className="rounded-xl bg-[#F8F7FD] border border-violet-200/80 px-4 py-3.5 space-y-2.5"
+                    className="rounded-xl bg-white/[0.04] border border-violet-400/25/80 px-4 py-3.5 space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-violet-700 shrink-0" />
-                        <span className="text-xs font-extrabold text-[#1E1B4B]">
+                        <Sparkles className="w-4 h-4 text-violet-300 shrink-0" />
+                        <span className="text-xs font-extrabold text-white">
                           Predictive Trend & Moving Average Overlay
                         </span>
                         {predictiveTrend.hasEnoughPoints && (
-                          <span className="text-[11px] font-mono text-violet-800">
+                          <span className="text-[11px] font-mono text-violet-300">
                             · {predictiveTrend.effectiveWindow}-pt SMA
                           </span>
                         )}
                       </div>
 
                       <div
-                        className="inline-flex items-center gap-1 bg-white border border-violet-200 rounded-lg p-0.5 text-[11px] font-mono font-semibold"
+                        className="inline-flex items-center gap-1 bg-[#141417]/90 border border-violet-400/25 rounded-lg p-0.5 text-[11px] font-mono font-semibold"
                         role="group"
                         aria-label="Moving average window"
                       >
@@ -1772,7 +1772,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                             className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
                               maWindow === win
                                 ? 'bg-violet-700 text-white'
-                                : 'text-violet-800 hover:bg-violet-50'
+                                : 'text-violet-300 hover:bg-violet-500/12'
                             }`}
                           >
                             MA-{win}
@@ -1785,26 +1785,26 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                       <>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                           <div>
-                            <div className="text-[10.5px] font-medium text-[#5B5475]">
+                            <div className="text-[10.5px] font-medium text-zinc-400">
                               Latest Moving Average
                             </div>
-                            <div className="text-sm font-extrabold font-mono tabular-nums text-[#1E1B4B]">
+                            <div className="text-sm font-extrabold font-mono tabular-nums text-white">
                               {predictiveTrend.latestMovingAverage}{' '}
-                              <span className="text-[11px] font-normal text-[#5B5475]">
+                              <span className="text-[11px] font-normal text-zinc-400">
                                 {primarySeries.unit}
                               </span>
                             </div>
                           </div>
 
                           <div>
-                            <div className="text-[10.5px] font-medium text-[#5B5475]">
+                            <div className="text-[10.5px] font-medium text-zinc-400">
                               30-Day Trend Velocity
                             </div>
-                            <div className="text-sm font-extrabold font-mono tabular-nums text-[#1E1B4B] flex items-center gap-1">
+                            <div className="text-sm font-extrabold font-mono tabular-nums text-white flex items-center gap-1">
                               {predictiveTrend.shiftDirection === 'rising' ? (
-                                <ArrowUpRight className="w-3.5 h-3.5 text-amber-600" />
+                                <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                               ) : predictiveTrend.shiftDirection === 'falling' ? (
-                                <ArrowDownRight className="w-3.5 h-3.5 text-sky-600" />
+                                <ArrowDownRight className="w-3.5 h-3.5 text-sky-400" />
                               ) : (
                                 <Minus className="w-3.5 h-3.5 text-violet-600" />
                               )}
@@ -1812,7 +1812,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                                 {predictiveTrend.slopePer30Days !== null && predictiveTrend.slopePer30Days > 0
                                   ? `+${predictiveTrend.slopePer30Days}`
                                   : predictiveTrend.slopePer30Days}{' '}
-                                <span className="text-[11px] font-normal text-[#5B5475]">
+                                <span className="text-[11px] font-normal text-zinc-400">
                                   {primarySeries.unit}/30d
                                 </span>
                               </span>
@@ -1820,23 +1820,23 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                           </div>
 
                           <div>
-                            <div className="text-[10.5px] font-medium text-[#5B5475]">
+                            <div className="text-[10.5px] font-medium text-zinc-400">
                               Projected Next ({predictiveTrend.projectedDate ? formatShortDate(predictiveTrend.projectedDate) : `~${predictiveTrend.projectedHorizonDays}d`})
                             </div>
                             <div className="text-sm font-extrabold font-mono tabular-nums flex items-center gap-1.5">
-                              <span className="text-indigo-800">
+                              <span className="text-violet-300">
                                 {predictiveTrend.projectedValue}{' '}
-                                <span className="text-[11px] font-normal text-[#5B5475]">
+                                <span className="text-[11px] font-normal text-zinc-400">
                                   {primarySeries.unit}
                                 </span>
                               </span>
                               <span
                                 className={`text-[10.5px] font-sans font-bold ${
                                   predictiveTrend.projectedStatus === 'In Range'
-                                    ? 'text-emerald-700'
+                                    ? 'text-emerald-300'
                                     : predictiveTrend.projectedStatus === 'Unknown'
-                                    ? 'text-[#5B5475]'
-                                    : 'text-rose-700'
+                                    ? 'text-zinc-400'
+                                    : 'text-rose-300'
                                 }`}
                               >
                                 · {predictiveTrend.projectedStatus}
@@ -1845,24 +1845,24 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                           </div>
                         </div>
 
-                        <p className="text-xs text-[#312E59] leading-relaxed">
+                        <p className="text-xs text-zinc-400 leading-relaxed">
                           {predictiveTrend.insightSummary}{' '}
-                          <span className="text-[11px] text-[#6B6488]">
+                          <span className="text-[11px] text-zinc-400">
                             Statistical moving-average estimate for provider review — not a medical diagnosis.
                           </span>
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-[#5B5475]">{predictiveTrend.insightSummary}</p>
+                      <p className="text-xs text-zinc-400">{predictiveTrend.insightSummary}</p>
                     )}
                   </div>
                 )}
 
                 {/* Same-Unit Overlay Picker */}
                 {compatibleOverlays.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-[#E5EEE6]">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#52635B]">
-                      <Layers className="w-3.5 h-3.5 text-[#204D3B]" />
+                  <div className="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-white/[0.08]">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+                      <Layers className="w-3.5 h-3.5 text-zinc-300" />
                       Compare same-unit ({primarySeries.unit}):
                     </span>
                     {compatibleOverlays.slice(0, 6).map((ov) => {
@@ -1875,7 +1875,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#0284C7] text-white border-[#0284C7]'
-                              : 'bg-white text-[#25292B] border-[#A5BEB0]/70 hover:bg-[#F3F7F4]'
+                              : 'bg-[#141417]/90 text-white border-white/[0.11]/70 hover:bg-white/[0.03]'
                           }`}
                         >
                           {active ? '✓ ' : '+ '}
@@ -1887,7 +1887,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setOverlayCodes([])}
-                        className="text-[11px] font-semibold text-[#52635B] hover:text-[#25292B] underline cursor-pointer ml-1"
+                        className="text-[11px] font-semibold text-zinc-400 hover:text-white underline cursor-pointer ml-1"
                       >
                         Clear overlays
                       </button>
@@ -1900,14 +1900,14 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
               {chartType === 'sparkline' && filteredSeries.length > 1 && (
                 <div
                   data-testid="sparkline-matrix"
-                  className="bg-white border border-[#A5BEB0]/60 rounded-2xl p-5 space-y-3.5"
+                  className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl p-5 space-y-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-sm font-bold text-[#25292B]">
+                      <h4 className="text-sm font-bold text-white">
                         Biomarker Sparkline Matrix ({filteredSeries.slice(0, 12).length})
                       </h4>
-                      <p className="text-[11px] text-[#52635B]">
+                      <p className="text-[11px] text-zinc-400">
                         Compare historical parameter trajectories at a glance — click any sparkline to focus
                       </p>
                     </div>
@@ -1938,29 +1938,29 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                           }}
                           className={`text-left rounded-xl border p-3.5 transition-colors cursor-pointer space-y-2 ${
                             active
-                              ? 'bg-[#EFF6F2] border-[#204D3B]'
-                              : 'bg-[#FAFDFB] border-[#E5EEE6] hover:border-[#A5BEB0]'
+                              ? 'bg-white/[0.04] border-white/[0.18]'
+                              : 'bg-white/[0.03] border-white/[0.08] hover:border-white/[0.20]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-[#25292B] truncate">
+                              <div className="text-xs font-bold text-white truncate">
                                 {ser.test_name}
                               </div>
-                              <div className="text-[10px] font-mono text-[#52635B]">
+                              <div className="text-[10px] font-mono text-zinc-400">
                                 {ser.count} reading{ser.count === 1 ? '' : 's'}
                                 {isAlert ? ' · Alert' : ''}
                               </div>
                             </div>
                             <div className="text-right font-mono tabular-nums shrink-0">
-                              <div className="text-xs font-extrabold text-[#25292B]">
+                              <div className="text-xs font-extrabold text-white">
                                 {latest?.value}{' '}
-                                <span className="text-[10px] font-normal text-[#52635B]">
+                                <span className="text-[10px] font-normal text-zinc-400">
                                   {ser.unit}
                                 </span>
                               </div>
                               {ser.delta !== null && (
-                                <div className="text-[10px] text-[#52635B]">
+                                <div className="text-[10px] text-zinc-400">
                                   {ser.delta > 0 ? `+${ser.delta}` : ser.delta}
                                 </div>
                               )}
@@ -1997,15 +1997,15 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
               )}
 
               {/* Chronological Readings Ledger */}
-              <div className="bg-white border border-[#A5BEB0]/60 rounded-2xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E5EEE6] flex items-center justify-between">
+              <div className="bg-[#141417]/90 border border-white/[0.10] rounded-2xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[#204D3B]" />
-                    <h4 className="text-sm font-bold text-[#25292B]">
+                    <Calendar className="w-4 h-4 text-zinc-300" />
+                    <h4 className="text-sm font-bold text-white">
                       Chronological Report Entries — {primarySeries.test_name}
                     </h4>
                   </div>
-                  <span className="text-[11px] font-mono text-[#52635B]">
+                  <span className="text-[11px] font-mono text-zinc-400">
                     Oldest to newest
                   </span>
                 </div>
@@ -2013,7 +2013,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#F6FAF7] text-[#52635B] border-b border-[#E5EEE6]">
+                      <tr className="bg-white/[0.03] text-zinc-400 border-b border-white/[0.08]">
                         <th className="py-2.5 px-4 font-semibold">Report Date</th>
                         <th className="py-2.5 px-4 font-semibold">Report & Laboratory</th>
                         <th className="py-2.5 px-4 font-semibold text-right">Measured Value</th>
@@ -2022,24 +2022,24 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                         {onSelectReport && <th className="py-2.5 px-4 font-semibold text-right">Record</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5EEE6]">
+                    <tbody className="divide-y divide-white/[0.08]">
                       {primarySeries.points.map((pt, idx) => (
-                        <tr key={`${pt.report_id}-${idx}`} className="hover:bg-[#FAFDFB]">
-                          <td className="py-3 px-4 font-mono font-semibold text-[#25292B] whitespace-nowrap">
+                        <tr key={`${pt.report_id}-${idx}`} className="hover:bg-white/[0.03]">
+                          <td className="py-3 px-4 font-mono font-semibold text-white whitespace-nowrap">
                             {pt.report_date}
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-semibold text-[#25292B] truncate max-w-[240px]">
+                            <div className="font-semibold text-white truncate max-w-[240px]">
                               {pt.file_name}
                             </div>
-                            <div className="text-[11px] text-[#52635B] truncate max-w-[240px]">
+                            <div className="text-[11px] text-zinc-400 truncate max-w-[240px]">
                               {pt.lab_name}
                             </div>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-[#25292B] whitespace-nowrap">
-                            {pt.value} <span className="font-normal text-[#52635B]">{pt.unit}</span>
+                          <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-white whitespace-nowrap">
+                            {pt.value} <span className="font-normal text-zinc-400">{pt.unit}</span>
                           </td>
-                          <td className="py-3 px-4 font-mono text-[11px] text-[#52635B] whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono text-[11px] text-zinc-400 whitespace-nowrap">
                             {pt.range_low !== null || pt.range_high !== null
                               ? `${pt.range_low ?? '?'} – ${pt.range_high ?? '?'} ${pt.unit}`
                               : pt.reference_range_raw || 'Not printed'}
@@ -2048,10 +2048,10 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                             <span
                               className={`inline-flex items-center gap-1 font-semibold ${
                                 pt.status === 'In Range'
-                                  ? 'text-emerald-700'
+                                  ? 'text-emerald-300'
                                   : pt.status === 'Above Range'
-                                  ? 'text-rose-700'
-                                  : 'text-amber-700'
+                                  ? 'text-rose-300'
+                                  : 'text-amber-300'
                               }`}
                             >
                               {pt.status === 'In Range' ? (
@@ -2067,7 +2067,7 @@ export const HealthTimelineView: React.FC<HealthTimelineViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleOpenReportById(pt.report_id)}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#204D3B] hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:underline cursor-pointer"
                               >
                                 <span>Open</span>
                                 <ExternalLink className="w-3 h-3" />

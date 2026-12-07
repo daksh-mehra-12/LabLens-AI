@@ -5,7 +5,7 @@ import json
 import secrets
 import struct
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from cryptography.exceptions import InvalidSignature

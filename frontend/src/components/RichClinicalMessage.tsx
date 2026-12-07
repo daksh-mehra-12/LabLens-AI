@@ -23,7 +23,7 @@ function renderInlineSegments(text: string, tone: 'light' | 'inverted'): React.R
       nodes.push(
         <strong
           key={`b-${keyIdx++}`}
-          className={tone === 'inverted' ? 'font-bold text-white' : 'font-bold text-[#10241F]'}
+          className="font-semibold text-white"
         >
           {token.slice(2, -2)}
         </strong>
@@ -32,7 +32,7 @@ function renderInlineSegments(text: string, tone: 'light' | 'inverted'): React.R
       nodes.push(
         <em
           key={`i-${keyIdx++}`}
-          className={tone === 'inverted' ? 'italic text-teal-100' : 'italic text-[#2C4A42] font-medium'}
+          className={tone === 'inverted' ? 'italic text-zinc-300' : 'italic text-zinc-200/90 font-medium'}
         >
           {token.slice(1, -1)}
         </em>
@@ -41,11 +41,7 @@ function renderInlineSegments(text: string, tone: 'light' | 'inverted'): React.R
       nodes.push(
         <code
           key={`c-${keyIdx++}`}
-          className={
-            tone === 'inverted'
-              ? 'px-1 py-0.5 rounded bg-white/15 font-mono text-[11px] text-teal-100'
-              : 'px-1.5 py-0.5 rounded bg-[#E6F2EE] font-mono text-[11px] text-[#0F5C4D] font-semibold'
-          }
+          className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/[0.1] font-mono text-[11px] text-zinc-200 font-medium"
         >
           {token.slice(1, -1)}
         </code>
@@ -81,9 +77,7 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
         key={`list-${blockKey++}`}
         className={`${
           isOrdered ? 'list-decimal' : 'list-disc'
-        } pl-5 space-y-1.5 ${compact ? 'my-1.5' : 'my-2'} ${
-          tone === 'inverted' ? 'text-white/95 marker:text-teal-200' : 'text-[#213530] marker:text-[#0F5C4D]'
-        }`}
+        } pl-5 space-y-1.5 ${compact ? 'my-1.5' : 'my-2'} text-zinc-200 marker:text-zinc-300`}
       >
         {listItems.map((item, idx) => (
           <li key={idx} className="leading-relaxed">
@@ -104,30 +98,24 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // Horizontal divider
     if (/^[-*_]{3,}$/.test(trimmed)) {
       flushList();
       blocks.push(
         <hr
           key={`hr-${blockKey++}`}
-          className={tone === 'inverted' ? 'border-white/20 my-2.5' : 'border-[#C7DDD4] my-3'}
+          className="border-white/[0.1] my-2.5"
         />
       );
       continue;
     }
 
-    // H1 heading
     const h1 = trimmed.match(/^#\s+(.+)$/);
     if (h1) {
       flushList();
       blocks.push(
         <h2
           key={`h1-${blockKey++}`}
-          className={`${compact ? 'text-[13.5px]' : 'text-[15px]'} font-extrabold tracking-tight mt-2.5 first:mt-0 mb-1.5 pb-1 border-b ${
-            tone === 'inverted'
-              ? 'text-white border-white/20'
-              : 'text-[#0B3D33] border-[#CBE0D8]'
-          }`}
+          className={`${compact ? 'text-[13.5px]' : 'text-[15px]'} font-semibold tracking-tight mt-2.5 first:mt-0 mb-1.5 pb-1 border-b text-white border-white/[0.1]`}
         >
           {renderInlineSegments(h1[1], tone)}
         </h2>
@@ -135,38 +123,27 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // H2 heading
     const h2 = trimmed.match(/^##\s+(.+)$/);
     if (h2) {
       flushList();
       blocks.push(
         <h3
           key={`h2-${blockKey++}`}
-          className={`${compact ? 'text-[13px]' : 'text-[14px]'} font-extrabold tracking-tight mt-3 first:mt-0 mb-1.5 flex items-center gap-2 ${
-            tone === 'inverted' ? 'text-teal-100' : 'text-[#0F5C4D]'
-          }`}
+          className={`${compact ? 'text-[13px]' : 'text-[14px]'} font-semibold tracking-tight mt-3 first:mt-0 mb-1.5 text-white`}
         >
-          <span
-            className={`w-1.5 h-3.5 rounded-full shrink-0 ${
-              tone === 'inverted' ? 'bg-teal-300' : 'bg-[#0F5C4D]'
-            }`}
-          />
-          <span>{renderInlineSegments(h2[1], tone)}</span>
+          {renderInlineSegments(h2[1], tone)}
         </h3>
       );
       continue;
     }
 
-    // H3 / H4 subheading
     const h3 = trimmed.match(/^#{3,4}\s+(.+)$/);
     if (h3) {
       flushList();
       blocks.push(
         <h4
           key={`h3-${blockKey++}`}
-          className={`${compact ? 'text-[12px]' : 'text-[12.5px]'} font-bold uppercase tracking-wide mt-2.5 first:mt-0 mb-1 ${
-            tone === 'inverted' ? 'text-teal-200' : 'text-[#1F4A3F]'
-          }`}
+          className={`${compact ? 'text-[11.5px]' : 'text-[12px]'} font-semibold uppercase tracking-wide mt-2.5 first:mt-0 mb-1 text-zinc-200`}
         >
           {renderInlineSegments(h3[1], tone)}
         </h4>
@@ -174,16 +151,13 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // Standalone bold subheading line like "**What This Means:**"
     const standaloneBold = trimmed.match(/^\*\*([^*]{3,80})\*\*:?$/);
     if (standaloneBold) {
       flushList();
       blocks.push(
         <h4
           key={`sb-${blockKey++}`}
-          className={`${compact ? 'text-[12px]' : 'text-[13px]'} font-bold mt-2.5 first:mt-0 mb-1 ${
-            tone === 'inverted' ? 'text-teal-200' : 'text-[#0F5C4D]'
-          }`}
+          className={`${compact ? 'text-[12px]' : 'text-[13px]'} font-semibold mt-2.5 first:mt-0 mb-1 text-zinc-200`}
         >
           {standaloneBold[1]}
         </h4>
@@ -191,7 +165,6 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // Bullet item
     const bullet = trimmed.match(/^[-*•]\s+(.+)$/);
     if (bullet) {
       if (listItems.length > 0 && listItems[0].ordered) flushList();
@@ -199,7 +172,6 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // Numbered item
     const ordered = trimmed.match(/^\d+[.)]\s+(.+)$/);
     if (ordered) {
       if (listItems.length > 0 && !listItems[0].ordered) flushList();
@@ -207,18 +179,13 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
       continue;
     }
 
-    // Blockquote / clinical note
     const quote = trimmed.match(/^>\s+(.+)$/);
     if (quote) {
       flushList();
       blocks.push(
         <div
           key={`q-${blockKey++}`}
-          className={`my-2 pl-3 py-1.5 border-l-2 rounded-r-lg text-[11.5px] leading-relaxed ${
-            tone === 'inverted'
-              ? 'border-teal-300 bg-white/10 text-teal-50'
-              : 'border-[#0F5C4D] bg-[#EAF4F0] text-[#173A32]'
-          }`}
+          className="my-2 px-3 py-2 border border-white/[0.09] bg-white/[0.03] text-zinc-300 rounded-lg text-[11.5px] leading-relaxed"
         >
           {renderInlineSegments(quote[1], tone)}
         </div>
@@ -230,9 +197,7 @@ export const RichClinicalMessage: React.FC<RichClinicalMessageProps> = ({
     blocks.push(
       <p
         key={`p-${blockKey++}`}
-        className={`leading-relaxed ${compact ? 'my-1' : 'my-1.5'} first:mt-0 last:mb-0 ${
-          tone === 'inverted' ? 'text-white/95' : 'text-[#213530]'
-        }`}
+        className={`leading-relaxed ${compact ? 'my-1' : 'my-1.5'} first:mt-0 last:mb-0 text-zinc-200`}
       >
         {renderInlineSegments(trimmed, tone)}
       </p>

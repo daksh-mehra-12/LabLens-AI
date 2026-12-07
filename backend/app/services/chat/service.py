@@ -1,8 +1,9 @@
 import re
+import os
 from typing import List, Optional, Dict, Any
 from app.core.config import settings
 from app.services.knowledge.service import MedicalKnowledgeService
-from app.services.explanations.service import ExplanationEngine
+from app.services.explanations.service import ExplanationEngine, SAFE_FAIL_CLOSED_FALLBACK
 
 SYSTEM_PROMPT = """You are LabLens Assistant, an empathetic, evidence-based healthcare educational companion.
 Product: LabLens

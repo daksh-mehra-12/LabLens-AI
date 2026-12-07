@@ -4,19 +4,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const isWin = process.platform === 'win32';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendDir = path.join(__dirname, 'backend');
 const frontendDir = path.join(__dirname, 'frontend');
 const geminiServerPath = path.join(__dirname, 'server', 'geminiServer.mjs');
 const viteBin = path.join(frontendDir, 'node_modules', 'vite', 'bin', 'vite.js');
-const venvDir = path.join(backendDir, '.venv');
-const venvPython = isWin
-  ? path.join(venvDir, 'Scripts', 'python.exe')
-  : path.join(venvDir, 'bin', 'python');
-const venvPip = isWin
-  ? path.join(venvDir, 'Scripts', 'pip.exe')
-  : path.join(venvDir, 'bin', 'pip');
+const venvPython = path.join(backendDir, '.venv', 'bin', 'python');
+const venvPip = path.join(backendDir, '.venv', 'bin', 'pip');
 
 let backendProc = null;
 let geminiProc = null;
@@ -46,13 +40,16 @@ function checkPythonDeps(pythonBin) {
   return new Promise((resolve) => {
     const child = spawn(
       pythonBin,
-      ['-c', 'import uvicorn, fastapi, sqlalchemy, reportlab, pypdf, PIL, multipart'],
+      [
+        '-c',
+        "import importlib.util, sys; mods = ['uvicorn','fastapi','sqlalchemy','reportlab','pypdf','PIL','multipart']; sys.exit(0 if all(importlib.util.find_spec(m) for m in mods) else 1)",
+      ],
       { stdio: 'ignore' }
     );
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       resolve(false);
-    }, 5000);
+    }, 15000);
     child.on('error', () => {
       clearTimeout(timer);
       resolve(false);
@@ -62,6 +59,17 @@ function checkPythonDeps(pythonBin) {
       resolve(code === 0);
     });
   });
+}
+
+async function waitForBackendReady(maxWaitMs = 15000) {
+  const deadline = Date.now() + maxWaitMs;
+  while (!isShuttingDown && Date.now() < deadline) {
+    if (await isBackendHealthy()) {
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return await isBackendHealthy();
 }
 
 function isBackendHealthy() {
@@ -80,7 +88,6 @@ function isBackendHealthy() {
 }
 
 function freePort8001() {
-  if (isWin) return;
   try {
     execSync("pkill -9 -f 'uvicorn app.main:app' 2>/dev/null || true", { stdio: 'ignore' });
   } catch {
@@ -89,7 +96,6 @@ function freePort8001() {
 }
 
 function freePort3000Vite() {
-  if (isWin) return;
   try {
     execSync("pkill -9 -f 'vite/bin/vite.js' 2>/dev/null || true", { stdio: 'ignore' });
   } catch {
@@ -179,8 +185,19 @@ function spawnVite() {
   });
 }
 
-async function ensureFrontendRunning() {
+async function ensureFrontendRunning(backendReadyPromise) {
   if (fs.existsSync(viteBin)) {
+    // If FastAPI is still binding port 8001 on a cold start, serve a fast bootstrap page on 3000
+    // so the container healthcheck passes immediately and Vite never proxies into ECONNREFUSED.
+    if (!(await isBackendHealthy())) {
+      await startBootstrapHttpServer();
+      await Promise.race([
+        backendReadyPromise,
+        new Promise((r) => setTimeout(r, 15000)),
+      ]);
+      if (isShuttingDown) return;
+      await closeBootstrapHttpServer();
+    }
     spawnVite();
     return;
   }
@@ -190,18 +207,33 @@ async function ensureFrontendRunning() {
 
   console.log('[LabLens] Installing frontend dependencies in background...');
   try {
-    const npmBin = isWin ? 'npm.cmd' : 'npm';
-    await runAsync(
-      npmBin,
-      ['--prefix', 'frontend', 'install', '--no-audit', '--no-fund', '--prefer-offline'],
-      {
-        cwd: __dirname,
-        shell: isWin,
+    let hasBun = false;
+    try {
+      execSync('command -v bun', { stdio: 'ignore' });
+      hasBun = true;
+    } catch {
+      hasBun = false;
+    }
+
+    if (hasBun) {
+      await runAsync('bun', ['install'], {
+        cwd: frontendDir,
         onSpawn: (c) => {
           npmInstallProc = c;
         },
-      }
-    );
+      });
+    } else {
+      await runAsync(
+        'npm',
+        ['--prefix', 'frontend', 'install', '--no-audit', '--no-fund', '--prefer-offline'],
+        {
+          cwd: __dirname,
+          onSpawn: (c) => {
+            npmInstallProc = c;
+          },
+        }
+      );
+    }
     npmInstallProc = null;
   } catch (err) {
     npmInstallProc = null;
@@ -217,30 +249,31 @@ async function ensureFrontendRunning() {
 }
 
 async function ensurePythonEnvReady() {
-  const candidates = [
-    ...(fs.existsSync(venvPython) ? [venvPython] : []),
-    ...(isWin ? ['python', 'python3'] : ['python3', 'python']),
-  ];
-  for (const bin of candidates) {
-    if (await checkPythonDeps(bin)) {
-      return bin;
-    }
+  const initialBin = fs.existsSync(venvPython) ? venvPython : 'python3';
+  if (await checkPythonDeps(initialBin)) {
+    return initialBin;
   }
 
   console.log('[LabLens] Bootstrapping Python backend virtualenv & dependencies...');
-  const basePython = isWin ? 'python' : 'python3';
   try {
     if (!fs.existsSync(venvPip)) {
-      await runAsync(basePython, ['-m', 'venv', venvDir], {
-        cwd: __dirname,
-        onSpawn: (c) => {
-          pyBootstrapProc = c;
-        },
-      });
+      await runAsync(
+        'bash',
+        [
+          '-c',
+          'python3 -m venv --without-pip backend/.venv && curl -sSL https://bootstrap.pypa.io/get-pip.py -o /tmp/get-pip.py && backend/.venv/bin/python /tmp/get-pip.py --quiet && rm -f /tmp/get-pip.py',
+        ],
+        {
+          cwd: __dirname,
+          onSpawn: (c) => {
+            pyBootstrapProc = c;
+          },
+        }
+      );
     }
     await runAsync(
-      venvPython,
-      ['-m', 'pip', 'install', '--no-cache-dir', '-r', 'backend/requirements.txt', 'Pillow'],
+      venvPip,
+      ['install', '--no-cache-dir', '-r', 'backend/requirements.txt', 'Pillow'],
       {
         cwd: __dirname,
         onSpawn: (c) => {
@@ -253,7 +286,7 @@ async function ensurePythonEnvReady() {
   } catch (err) {
     pyBootstrapProc = null;
     console.warn('[LabLens] Python virtualenv bootstrap notice:', err?.message || err);
-    return fs.existsSync(venvPython) ? venvPython : basePython;
+    return fs.existsSync(venvPython) ? venvPython : 'python3';
   }
 }
 
@@ -267,7 +300,7 @@ async function startBackend(resolvedPython) {
   }
 
   freePort8001();
-  const activePython = resolvedPython || (fs.existsSync(venvPython) ? venvPython : isWin ? 'python' : 'python3');
+  const activePython = resolvedPython || (fs.existsSync(venvPython) ? venvPython : 'python3');
   console.log(`[LabLens] Starting FastAPI Backend on 127.0.0.1:8001 using ${activePython}...`);
   backendProc = spawn(
     activePython,
@@ -282,13 +315,19 @@ async function startBackend(resolvedPython) {
   backendProc.on('exit', (code) => {
     if (!isShuttingDown) {
       console.warn(`[LabLens] FastAPI backend process exited (code: ${code}).`);
-      if (backendRestartAttempts < 5) {
+      if (backendRestartAttempts < 20) {
         backendRestartAttempts += 1;
         freePort8001();
         setTimeout(() => startBackend(activePython), 1500);
       }
     }
   });
+
+  const ready = await waitForBackendReady(15000);
+  if (ready) {
+    backendRestartAttempts = 0;
+    console.log('[LabLens] FastAPI backend is ready on 127.0.0.1:8001.');
+  }
 }
 
 async function ensureBackendRunning() {
@@ -298,7 +337,6 @@ async function ensureBackendRunning() {
 }
 
 function freePort8002() {
-  if (isWin) return;
   try {
     execSync("pkill -9 -f 'server/geminiServer.mjs' 2>/dev/null || true", { stdio: 'ignore' });
   } catch {
@@ -326,10 +364,10 @@ function spawnGeminiServer() {
 }
 
 async function main() {
-  // Bind port 3000 immediately via frontend (or bootstrap HTTP server) first, then start sidecars concurrently
-  const frontendPromise = ensureFrontendRunning();
-  spawnGeminiServer();
+  // Start backend & Gemini sidecar immediately, then bring up Vite once backend is listening
   const backendPromise = ensureBackendRunning();
+  spawnGeminiServer();
+  const frontendPromise = ensureFrontendRunning(backendPromise);
   await Promise.all([frontendPromise, backendPromise]);
 }
 

@@ -1,112 +1,13 @@
-import crypto from 'node:crypto';
 import http from 'node:http';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { WebSocketServer } from 'ws';
 
-const PORT = Number(process.env.PORT || process.env.GEMINI_SERVER_PORT || 8002);
-const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
-const IS_PROD =
-  process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER) || Boolean(process.env.PORT);
+const PORT = Number(process.env.GEMINI_SERVER_PORT || 8002);
+const HOST = '127.0.0.1';
 
-const ENV_MODEL = (process.env.GEMINI_MODEL || '').trim();
-const LIVE_MODEL =
-  (process.env.GEMINI_LIVE_MODEL || '').trim() || 'gemini-2.5-flash-native-audio-preview-12-2025';
-const SIDECAR_SECRET = (process.env.GEMINI_SIDECAR_SECRET || '').trim();
-
-const BASE_MODEL_CANDIDATES = [
-  ...(ENV_MODEL ? [ENV_MODEL] : []),
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-];
-const CHAT_MODEL_CANDIDATES = Array.from(new Set(BASE_MODEL_CANDIDATES));
-const MAPS_MODEL_CANDIDATES = Array.from(new Set(BASE_MODEL_CANDIDATES));
-const EXTRACT_MODEL_CANDIDATES = Array.from(new Set(BASE_MODEL_CANDIDATES));
-
-const PROD_ALLOWED_ORIGINS = [
-  'https://lablens-ai-frontend-three.vercel.app',
-  'https://lablens-ai-frontend-nlmcqxu8s-dakshmehra817-6203.vercel.app',
-];
-const DEV_ALLOWED_ORIGINS = [
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:5173',
-];
-const PREVIEW_ORIGIN_REGEX = /^https:\/\/lablens-ai-frontend(?:-[a-zA-Z0-9-]+)?\.vercel\.app$/;
-const ALLOWED_EXTRACT_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/jpg', 'image/png']);
-const MAX_EXTRACT_BASE64_BYTES = 21 * 1024 * 1024;
-const WS_MAX_CONNECTIONS_PER_IP = 4;
-const WS_SESSION_MAX_MS = 10 * 60 * 1000;
-
-const rateBuckets = new Map();
-const activeWsByIp = new Map();
-
-function getConfiguredOrigins() {
-  const configured = [
-    ...PROD_ALLOWED_ORIGINS,
-    ...(!IS_PROD ? DEV_ALLOWED_ORIGINS : []),
-    ...(process.env.FRONTEND_URL || '')
-      .split(',')
-      .map((s) => s.trim().replace(/\/+$/, ''))
-      .filter(Boolean),
-    ...(process.env.CORS_ORIGINS || '')
-      .split(',')
-      .map((s) => s.trim().replace(/\/+$/, ''))
-      .filter(Boolean),
-  ];
-  return configured;
-}
-
-function isOriginAllowed(reqOrigin) {
-  if (!reqOrigin) return false;
-  const normalized = reqOrigin.trim().replace(/\/+$/, '');
-  return getConfiguredOrigins().includes(normalized) || PREVIEW_ORIGIN_REGEX.test(normalized);
-}
-
-function resolveAllowedOrigin(reqOrigin) {
-  if (reqOrigin && isOriginAllowed(reqOrigin)) {
-    return reqOrigin.trim().replace(/\/+$/, '');
-  }
-  return PROD_ALLOWED_ORIGINS[0];
-}
-
-function hasValidSidecarSecret(req) {
-  if (!SIDECAR_SECRET) return false;
-  const raw = req.headers['x-sidecar-secret'];
-  const headerVal = typeof raw === 'string' ? raw.trim() : '';
-  if (!headerVal) return false;
-  const a = Buffer.from(headerVal, 'utf8');
-  const b = Buffer.from(SIDECAR_SECRET, 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function resolveClientIp(req) {
-  const cfIp = typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].trim() : '';
-  if (cfIp) return cfIp;
-  const xff = typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : '';
-  if (xff) {
-    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-  return req.socket?.remoteAddress || 'unknown';
-}
-
-function isRateLimited(scope, ip, limit, windowMs = 60_000) {
-  if (rateBuckets.size >= 10_000) {
-    rateBuckets.clear();
-  }
-  const key = `${scope}:${ip}`;
-  const now = Date.now();
-  const prev = rateBuckets.get(key) || [];
-  const active = prev.filter((ts) => now - ts < windowMs);
-  if (active.length >= limit) {
-    rateBuckets.set(key, active);
-    return true;
-  }
-  active.push(now);
-  rateBuckets.set(key, active);
-  return false;
-}
+const CHAT_MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+const MAPS_MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+const EXTRACT_MODEL_CANDIDATES = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
 
 async function generateWithFallback(ai, models, contents, config) {
   let lastErr = null;
@@ -126,15 +27,12 @@ async function generateWithFallback(ai, models, contents, config) {
 }
 
 function createClient() {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
-  if (process.env.GEMINI_AISTUDIO_HEADER === 'true') {
-    return new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
-  }
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
 }
 
 function getLanguageDirective(lang) {
@@ -197,41 +95,33 @@ function readJsonBody(req, maxBytes = 1024 * 1024) {
   });
 }
 
-function sendJson(res, statusCode, payload, reqOrigin = '') {
-  const headers = {
+function sendJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    Vary: 'Origin',
-  };
-  if (reqOrigin && isOriginAllowed(reqOrigin)) {
-    headers['Access-Control-Allow-Origin'] = resolveAllowedOrigin(reqOrigin);
-    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Sidecar-Secret';
-  }
-  res.writeHead(statusCode, headers);
+  });
   res.end(JSON.stringify(payload));
 }
 
-async function handleChat(req, res, origin = '') {
+async function handleChat(req, res) {
   const ai = createClient();
   if (!ai) {
     return sendJson(res, 503, {
       error: 'GEMINI_API_KEY is not configured on the server.',
       code: 'GEMINI_UNAVAILABLE',
-    }, origin);
+    });
   }
 
   let body;
   try {
     body = await readJsonBody(req);
   } catch (err) {
-    return sendJson(res, 400, { error: err.message }, origin);
+    return sendJson(res, 400, { error: err.message });
   }
 
-  const message = typeof body.message === 'string' ? body.message.trim().slice(0, 2000) : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!message) {
-    return sendJson(res, 400, { error: 'Message is required.' }, origin);
+    return sendJson(res, 400, { error: 'Message is required.' });
   }
 
   const lang = ['en', 'hi', 'hinglish'].includes(body.language) ? body.language : 'en';
@@ -308,37 +198,37 @@ async function handleChat(req, res, origin = '') {
       grounded: groundedSuccess && webSources.length > 0,
       model: usedModel,
       language: lang,
-    }, origin);
+    });
   } catch (err) {
     console.error('[GeminiServer] /api/gemini/chat error:', err?.message || err);
     return sendJson(res, 502, {
       error: err?.message || 'Gemini chat request failed.',
-    }, origin);
+    });
   }
 }
 
-async function handleMapsGrounding(req, res, origin = '') {
+async function handleMapsGrounding(req, res) {
   const ai = createClient();
   if (!ai) {
     return sendJson(res, 503, {
       error: 'GEMINI_API_KEY is not configured on the server.',
       code: 'GEMINI_UNAVAILABLE',
-    }, origin);
+    });
   }
 
   let body;
   try {
     body = await readJsonBody(req);
   } catch (err) {
-    return sendJson(res, 400, { error: err.message }, origin);
+    return sendJson(res, 400, { error: err.message });
   }
 
-  const query = typeof body.query === 'string' ? body.query.trim().slice(0, 400) : '';
+  const query = typeof body.query === 'string' ? body.query.trim() : '';
   const lat = Number(body.latitude);
   const lng = Number(body.longitude);
 
   if (!query) {
-    return sendJson(res, 400, { error: 'Query is required.' }, origin);
+    return sendJson(res, 400, { error: 'Query is required.' });
   }
 
   const config = {
@@ -388,26 +278,22 @@ async function handleMapsGrounding(req, res, origin = '') {
       reply: text,
       places,
       model: usedModel,
-    }, origin);
+    });
   } catch (err) {
     console.error('[GeminiServer] /api/gemini/maps-grounding error:', err?.message || err);
     return sendJson(res, 502, {
       error: err?.message || 'Gemini Maps grounding request failed.',
-    }, origin);
+    });
   }
 }
 
-async function handleExtractReport(req, res, origin = '') {
-  if ((SIDECAR_SECRET || IS_PROD) && !hasValidSidecarSecret(req)) {
-    return sendJson(res, 403, { error: 'Forbidden: internal sidecar authentication required.' }, origin);
-  }
-
+async function handleExtractReport(req, res) {
   const ai = createClient();
   if (!ai) {
     return sendJson(res, 503, {
       error: 'GEMINI_API_KEY is not configured on the server.',
       code: 'GEMINI_UNAVAILABLE',
-    }, origin);
+    });
   }
 
   let body;
@@ -415,19 +301,16 @@ async function handleExtractReport(req, res, origin = '') {
     // Allow up to 22 MB JSON payload to accommodate base64-encoded PDFs up to 15 MB
     body = await readJsonBody(req, 22 * 1024 * 1024);
   } catch (err) {
-    return sendJson(res, 400, { error: err.message }, origin);
+    return sendJson(res, 400, { error: err.message });
   }
 
   const fileBase64 = typeof body.fileBase64 === 'string' ? body.fileBase64.trim() : '';
   const mimeType = typeof body.mimeType === 'string' && body.mimeType.trim()
-    ? body.mimeType.trim().toLowerCase()
+    ? body.mimeType.trim()
     : 'application/pdf';
 
-  if (!fileBase64 || fileBase64.length > MAX_EXTRACT_BASE64_BYTES) {
-    return sendJson(res, 400, { error: 'Valid fileBase64 within size limit is required.' }, origin);
-  }
-  if (!ALLOWED_EXTRACT_MIMES.has(mimeType)) {
-    return sendJson(res, 400, { error: 'Unsupported MIME type for extraction.' }, origin);
+  if (!fileBase64) {
+    return sendJson(res, 400, { error: 'fileBase64 is required.' });
   }
 
   const prompt = [
@@ -484,122 +367,56 @@ async function handleExtractReport(req, res, origin = '') {
     const rawText = (response.text || '').trim();
     const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
     const parsed = JSON.parse(cleaned || '{}');
-    return sendJson(res, 200, { ...parsed, model: usedModel }, origin);
+    return sendJson(res, 200, { ...parsed, model: usedModel });
   } catch (err) {
     console.error('[GeminiServer] /api/gemini/extract-report error:', err?.message || err);
     return sendJson(res, 502, {
       error: err?.message || 'Multimodal report extraction failed.',
-    }, origin);
+    });
   }
 }
 
 const server = http.createServer(async (req, res) => {
-  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
-  const internalAuthorized = hasValidSidecarSecret(req);
-  if (req.method === 'OPTIONS') {
-    if (!origin || !isOriginAllowed(origin)) {
-      res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ error: 'Origin not allowed.' }));
-      return;
-    }
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': resolveAllowedOrigin(origin),
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sidecar-Secret',
-      'Access-Control-Max-Age': '600',
-      Vary: 'Origin',
-    });
-    res.end();
-    return;
-  }
-
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
 
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health' || url.pathname === '/api/gemini/health')) {
+  if (req.method === 'GET' && url.pathname === '/api/gemini/health') {
     return sendJson(res, 200, {
       ok: true,
-      service: 'LabLens Gemini AI Sidecar',
-      configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-      model: CHAT_MODEL_CANDIDATES[0],
-      liveModel: LIVE_MODEL,
-    }, origin);
+      configured: Boolean(process.env.GEMINI_API_KEY),
+      model: 'gemini-4-hydrogen',
+      liveModel: 'gemini-3.8-live',
+    });
   }
-
-  if (origin && !isOriginAllowed(origin) && !internalAuthorized) {
-    return sendJson(res, 403, { error: 'Origin not allowed.' }, '');
-  }
-
-  if (IS_PROD && !origin && !internalAuthorized) {
-    return sendJson(res, 403, { error: 'Forbidden: missing authorized origin or internal credential.' }, '');
-  }
-
-  const clientIp = resolveClientIp(req);
 
   if (req.method === 'POST' && url.pathname === '/api/gemini/chat') {
-    if (isRateLimited('chat', clientIp, 20)) {
-      return sendJson(res, 429, { error: 'Too many chat requests. Please wait a minute and retry.' }, origin);
-    }
-    return handleChat(req, res, origin);
+    return handleChat(req, res);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/gemini/maps-grounding') {
-    if (isRateLimited('maps', clientIp, 15)) {
-      return sendJson(res, 429, { error: 'Too many maps requests. Please wait a minute and retry.' }, origin);
-    }
-    return handleMapsGrounding(req, res, origin);
+    return handleMapsGrounding(req, res);
   }
 
   if (req.method === 'POST' && url.pathname === '/api/gemini/extract-report') {
-    if (isRateLimited('extract', clientIp, 15)) {
-      return sendJson(res, 429, { error: 'Too many extraction requests. Please wait a minute and retry.' }, origin);
-    }
-    return handleExtractReport(req, res, origin);
+    return handleExtractReport(req, res);
   }
 
-  return sendJson(res, 404, { error: 'Not found' }, origin);
+  return sendJson(res, 404, { error: 'Not found' });
 });
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+const wss = new WebSocketServer({ noServer: true });
 
 server.on('upgrade', (request, socket, head) => {
   const url = new URL(request.url || '/', `http://${HOST}:${PORT}`);
-  const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
-  const internalAuthorized = hasValidSidecarSecret(request);
-  const originOk = isOriginAllowed(origin) || internalAuthorized || (!IS_PROD && !origin);
-  const clientIp = resolveClientIp(request);
-  const currentWsCount = activeWsByIp.get(clientIp) || 0;
-
-  if (url.pathname !== '/ws/gemini-live') {
-    socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+  if (url.pathname === '/ws/gemini-live') {
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit('connection', ws, request, url);
+    });
+  } else {
     socket.destroy();
-    return;
   }
-  if (!originOk) {
-    socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-    socket.destroy();
-    return;
-  }
-  if (currentWsCount >= WS_MAX_CONNECTIONS_PER_IP) {
-    socket.write('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
-    socket.destroy();
-    return;
-  }
-
-  wss.handleUpgrade(request, socket, head, (ws) => {
-    wss.emit('connection', ws, request, url);
-  });
 });
 
-wss.on('connection', async (ws, req, url) => {
-  const clientIp = resolveClientIp(req);
-  activeWsByIp.set(clientIp, (activeWsByIp.get(clientIp) || 0) + 1);
-  const sessionTimer = setTimeout(() => {
-    try {
-      ws.close(1000, 'Session timeout');
-    } catch {
-      // ignore
-    }
-  }, WS_SESSION_MAX_MS);
+wss.on('connection', async (ws, _req, url) => {
   const ai = createClient();
   if (!ai) {
     ws.send(JSON.stringify({ type: 'error', message: 'GEMINI_API_KEY is not configured.' }));
@@ -641,7 +458,7 @@ wss.on('connection', async (ws, req, url) => {
 
       try {
         liveSession = await ai.live.connect({
-          model: LIVE_MODEL,
+          model: 'gemini-3.8-live',
           config: {
             responseModalities: [Modality.AUDIO],
             speechConfig: {
@@ -747,10 +564,6 @@ wss.on('connection', async (ws, req, url) => {
 
   ws.on('close', () => {
     closed = true;
-    clearTimeout(sessionTimer);
-    const remaining = Math.max(0, (activeWsByIp.get(clientIp) || 1) - 1);
-    if (remaining === 0) activeWsByIp.delete(clientIp);
-    else activeWsByIp.set(clientIp, remaining);
     if (liveSession) {
       try {
         liveSession.close();

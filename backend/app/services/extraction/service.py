@@ -250,40 +250,29 @@ class DocumentExtractionService:
 
         parsed = None
 
-        # Path A: Gemini sidecar service (Render private network / explicit URL, or localhost in dev)
-        from app.core.config import settings as _settings
-        sidecar_base = (_settings.GEMINI_SIDECAR_URL or os.environ.get("GEMINI_SIDECAR_URL") or "").strip().rstrip("/")
-        if sidecar_base and not sidecar_base.startswith(("http://", "https://")):
-            sidecar_base = f"http://{sidecar_base}"
-        if not sidecar_base and not _settings.is_production:
+        # Path A: Local Node Gemini sidecar (already has @google/genai + GEMINI_API_KEY + model fallback)
+        try:
             sidecar_port = os.environ.get("GEMINI_SERVER_PORT", "8002")
-            sidecar_base = f"http://127.0.0.1:{sidecar_port}"
-        if sidecar_base:
-            try:
-                payload = json.dumps({
-                    "fileBase64": base64.b64encode(file_bytes).decode("ascii"),
-                    "mimeType": mime_type,
-                    "filename": os.path.basename(file_path),
-                }).encode("utf-8")
-                headers = {"Content-Type": "application/json"}
-                sidecar_secret = (_settings.GEMINI_SIDECAR_SECRET or os.environ.get("GEMINI_SIDECAR_SECRET") or "").strip()
-                if sidecar_secret:
-                    headers["X-Sidecar-Secret"] = sidecar_secret
-                req = urllib.request.Request(
-                    f"{sidecar_base}/api/gemini/extract-report",
-                    data=payload,
-                    headers=headers,
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=45) as resp:
-                    if resp.status == 200:
-                        parsed = json.loads(resp.read().decode("utf-8"))
-            except Exception:
-                parsed = None
+            payload = json.dumps({
+                "fileBase64": base64.b64encode(file_bytes).decode("ascii"),
+                "mimeType": mime_type,
+                "filename": os.path.basename(file_path),
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{sidecar_port}/api/gemini/extract-report",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                if resp.status == 200:
+                    parsed = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            parsed = None
 
         # Path B: Python google-genai SDK fallback
         if parsed is None:
-            api_key = (_settings.GEMINI_API_KEY or os.environ.get("GEMINI_API_KEY") or "").strip()
+            api_key = os.environ.get("GEMINI_API_KEY")
             if not api_key:
                 return None, None, [], {}
             try:
@@ -533,6 +522,14 @@ class DocumentExtractionService:
         meta["extracted_text_preview"] = full_text.strip()[:1200]
 
         return True, "Authentic medical report decoded", extracted_parameters, meta
+
+    @classmethod
+    def extract_from_pdf(cls, file_path: str) -> List[Dict[str, Any]]:
+        """
+        Backwards-compatible entry point used by existing tests and callers.
+        """
+        is_valid, _, params, _ = cls.extract_document(file_path)
+        return params if is_valid else []
 
     @classmethod
     def _stitch_multiline_rows(cls, lines: List[str]) -> List[str]:

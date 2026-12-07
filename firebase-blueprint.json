@@ -7,15 +7,21 @@
       "properties": {
         "uid": {
           "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Firebase Auth UID of the owner."
         },
         "email": {
           "type": "string",
           "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
           "description": "Verified email address of the patient."
         },
         "displayName": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
           "description": "Display name shown in the LabLens workspace."
         },
         "preferredLanguage": {
@@ -36,6 +42,209 @@
       },
       "required": ["uid", "email", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
     },
+    "VitalReadingDoc": {
+      "title": "VitalReadingDoc",
+      "description": "Patient-owned daily blood pressure or body weight reading synced for the 30-day Health Trend sparkline.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "metric": {
+          "type": "string",
+          "enum": ["weight", "blood_pressure"],
+          "description": "Tracked vital category."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO reading date (YYYY-MM-DD)."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Body weight in kilograms (0 when metric is blood_pressure)."
+        },
+        "systolic": {
+          "type": "number",
+          "description": "Systolic blood pressure in mmHg (0 when metric is weight)."
+        },
+        "diastolic": {
+          "type": "number",
+          "description": "Diastolic blood pressure in mmHg (0 when metric is weight)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional patient context note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "metric",
+        "date",
+        "weightKg",
+        "systolic",
+        "diastolic",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudReportSummary": {
+      "title": "CloudReportSummary",
+      "description": "Patient-owned decoded laboratory report snapshot persisted in Firestore across sessions.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "reportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Unique report identifier."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Uploaded laboratory report filename."
+        },
+        "labName": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Diagnostic laboratory name."
+        },
+        "reportDate": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Date of the laboratory report."
+        },
+        "totalParams": {
+          "type": "number",
+          "description": "Total extracted parameters in this report."
+        },
+        "abnormalCount": {
+          "type": "number",
+          "description": "Count of parameters outside printed reference range."
+        },
+        "summaryText": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Concise extracted text preview or summary."
+        },
+        "parameters": {
+          "type": "array",
+          "description": "Bounded list (max 100) of structured biomarker reading maps."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when archived."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "reportId",
+        "fileName",
+        "labName",
+        "reportDate",
+        "totalParams",
+        "abnormalCount",
+        "summaryText",
+        "parameters",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthReminderDoc": {
+      "title": "HealthReminderDoc",
+      "description": "Patient-owned follow-up lab test, fasting, or medication reminder synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Reminder title."
+        },
+        "reminderType": {
+          "type": "string",
+          "enum": [
+            "follow_up_test",
+            "medication_refill",
+            "routine_checkup",
+            "fasting_prep",
+            "doctor_appointment"
+          ],
+          "description": "Category of patient reminder."
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Target reminder date string."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional fasting or preparation notes."
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether the reminder has been completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "reminderType",
+        "dueDate",
+        "notes",
+        "isCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "BaselineAlertAck": {
       "title": "BaselineAlertAck",
       "description": "Patient-owned longitudinal baseline deviation alert state and acknowledgement record.",
@@ -43,18 +252,25 @@
       "properties": {
         "userId": {
           "type": "string",
+          "maxLength": 128,
           "description": "Owner Firebase Auth UID."
         },
         "markerCode": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
           "description": "Canonical laboratory biomarker code."
         },
         "markerName": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
           "description": "Display name of the biomarker."
         },
         "reportId": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
           "description": "Identifier of the newest report that triggered the baseline deviation alert."
         },
         "latestValue": {
@@ -67,6 +283,7 @@
         },
         "unit": {
           "type": "string",
+          "maxLength": 40,
           "description": "Measurement unit printed on the report."
         },
         "direction": {
@@ -111,30 +328,40 @@
       "properties": {
         "userId": {
           "type": "string",
+          "maxLength": 128,
           "description": "Owner Firebase Auth UID."
         },
         "reportIdA": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
           "description": "Identifier of the baseline report (Left pane)."
         },
         "reportIdB": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
           "description": "Identifier of the comparison report (Right pane)."
         },
         "label": {
           "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
           "description": "User-facing label for the saved report comparison pair."
         },
         "reportDateA": {
           "type": "string",
+          "maxLength": 40,
           "description": "Report date string for Report A."
         },
         "reportDateB": {
           "type": "string",
+          "maxLength": 40,
           "description": "Report date string for Report B."
         },
         "notes": {
           "type": "string",
+          "maxLength": 500,
           "description": "Optional patient notes for doctor follow-up."
         },
         "createdAt": {
@@ -165,6 +392,18 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Strictly owner-only private user profile document."
+    },
+    "/vitalReadings/{readingId}": {
+      "schema": { "$ref": "#/entities/VitalReadingDoc" },
+      "description": "Owner-scoped daily blood pressure and body weight readings for 30-day Health Trend."
+    },
+    "/cloudReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CloudReportSummary" },
+      "description": "Owner-scoped decoded laboratory report archive snapshots."
+    },
+    "/healthReminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/HealthReminderDoc" },
+      "description": "Owner-scoped follow-up lab test and medication reminders."
     },
     "/baselineAlerts/{alertId}": {
       "schema": { "$ref": "#/entities/BaselineAlertAck" },

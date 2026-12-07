@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SidebarNavigation } from './components/SidebarNavigation';
 import { LoginPage } from './features/auth/LoginPage';
 import { PatientDashboard } from './features/dashboard/PatientDashboard';
@@ -14,8 +14,25 @@ import { TrustTraceModal } from './features/trusttrace/TrustTraceModal';
 import { QualityRadarModal } from './features/quality_radar/QualityRadarModal';
 import { VisitReadyModal } from './features/visitready/VisitReadyModal';
 import { ChatAssistant } from './components/ChatAssistant';
+import { CriticalMarkerToast } from './components/CriticalMarkerToast';
+import {
+  CriticalReportAlert,
+  detectUnacknowledgedCriticalAlerts,
+  loadAcknowledgedAlertKeys,
+  saveAcknowledgedAlertKeys,
+  loadBackgroundMonitorEnabled,
+  saveBackgroundMonitorEnabled,
+} from './utils/criticalMarkerMonitor';
 import { ApiClient } from './lib/api';
-import { subscribeFirebaseAuth, signOutFirebase } from './lib/firebase';
+import {
+  auth,
+  subscribeFirebaseAuth,
+  signOutFirebase,
+  listCloudReports,
+  saveCloudReportInCloud,
+  deleteCloudReportInCloud,
+  updateUserPreferredLanguageInCloud,
+} from './lib/firebase';
 import {
   isManuallyLocked,
   setManualLock,
@@ -27,6 +44,7 @@ import { Globe, UploadCloud, Users, AlertCircle, CheckCircle2, X, Lock } from 'l
 
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [fbUid, setFbUid] = useState<string | null>(() => auth.currentUser?.uid || null);
   const [isLocked, setIsLocked] = useState<boolean>(() => isManuallyLocked());
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
   const [reports, setReports] = useState<Report[]>([]);
@@ -43,6 +61,14 @@ export const App: React.FC = () => {
   const [authChecked, setAuthChecked] = useState(false);
   const [banner, setBanner] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+
+  // Persistent background critical biomarker monitor state
+  const [monitorEnabled, setMonitorEnabled] = useState<boolean>(true);
+  const [acknowledgedAlertKeys, setAcknowledgedAlertKeys] = useState<Set<string>>(() => new Set());
+  const [lastMonitorCheckAt, setLastMonitorCheckAt] = useState<string | null>(null);
+  const lastBgCheckMsRef = useRef<number>(0);
+
+  const monitorUserKey = currentUser?.id || currentUser?.email || '';
 
   useEffect(() => {
     const onQuota = () => setGmpQuotaExceeded(true);
@@ -119,22 +145,46 @@ export const App: React.FC = () => {
     setCurrentTab('dashboard');
   }, []);
 
-  // Fetch reports and family profiles when user is authenticated
+  useEffect(() => {
+    const unsub = subscribeFirebaseAuth((fbUser) => {
+      setFbUid(fbUser?.uid || null);
+    });
+    return () => unsub();
+  }, []);
+
+  // Fetch reports (merging backend SQLite + Firebase Firestore cloud archive)
   const loadReports = useCallback(async (famFilter = selectedFamilyFilter) => {
+    let backendReports: Report[] = [];
     try {
-      const data = await ApiClient.listReports(famFilter || undefined);
-      setReports(data);
-      setActiveReport((prev) => {
-        if (data.length === 0) return null;
-        if (!prev || !data.some((r) => r.id === prev.id)) {
-          return data[0];
-        }
-        return data.find((r) => r.id === prev.id) || data[0];
-      });
+      backendReports = await ApiClient.listReports(famFilter || undefined);
     } catch {
-      // ignore
+      backendReports = [];
     }
-  }, [selectedFamilyFilter]);
+
+    let merged = backendReports;
+    const activeFbUid = fbUid || auth.currentUser?.uid || null;
+    if (activeFbUid && !famFilter) {
+      try {
+        const cloudReports = await listCloudReports(activeFbUid);
+        if (cloudReports.length > 0) {
+          const seen = new Set(backendReports.map((r) => r.id));
+          const cloudOnly = cloudReports.filter((cr) => !seen.has(cr.id));
+          merged = [...backendReports, ...cloudOnly];
+        }
+      } catch {
+        // non-blocking cloud archive hydration
+      }
+    }
+
+    setReports(merged);
+    setLastMonitorCheckAt(new Date().toISOString());
+    setActiveReport((prev) => {
+      if (merged.length > 0 && (!prev || !merged.some((r) => r.id === prev.id))) {
+        return merged[0];
+      }
+      return prev;
+    });
+  }, [selectedFamilyFilter, fbUid]);
 
   const loadFamilyMembers = useCallback(async () => {
     try {
@@ -151,6 +201,125 @@ export const App: React.FC = () => {
       loadFamilyMembers();
     }
   }, [currentUser, selectedFamilyFilter, loadReports, loadFamilyMembers]);
+
+  // Hydrate persistent critical marker monitor preferences & seen alerts for the signed-in user
+  useEffect(() => {
+    if (!monitorUserKey) {
+      setAcknowledgedAlertKeys(new Set());
+      return;
+    }
+    setMonitorEnabled(loadBackgroundMonitorEnabled(monitorUserKey));
+    setAcknowledgedAlertKeys(loadAcknowledgedAlertKeys(monitorUserKey));
+  }, [monitorUserKey]);
+
+  // Cross-tab sync for persistent alert acknowledgements and monitor toggle
+  useEffect(() => {
+    if (!monitorUserKey) return;
+    const handleStorageSync = (e: StorageEvent) => {
+      if (!e.key) return;
+      if (e.key.includes('lablens_critical_alerts_seen_v1:')) {
+        setAcknowledgedAlertKeys(loadAcknowledgedAlertKeys(monitorUserKey));
+      } else if (e.key.includes('lablens_critical_monitor_enabled_v1:')) {
+        setMonitorEnabled(loadBackgroundMonitorEnabled(monitorUserKey));
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, [monitorUserKey]);
+
+  // Persistent background check loop: polls every 30s while visible + re-checks on tab focus/visibility restore
+  useEffect(() => {
+    if (!currentUser || isLocked || !monitorEnabled) return;
+
+    const triggerBackgroundCheck = (force = false) => {
+      if (document.hidden && !force) return;
+      const now = Date.now();
+      if (!force && now - lastBgCheckMsRef.current < 8000) return;
+      lastBgCheckMsRef.current = now;
+      void loadReports(selectedFamilyFilter);
+    };
+
+    const intervalId = window.setInterval(() => {
+      triggerBackgroundCheck(false);
+    }, 30000);
+
+    const onFocus = () => triggerBackgroundCheck(false);
+    const onVisibility = () => {
+      if (!document.hidden) triggerBackgroundCheck(false);
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [currentUser, isLocked, monitorEnabled, selectedFamilyFilter, loadReports]);
+
+  // Deterministically evaluate all loaded reports for unacknowledged out-of-range critical markers
+  const criticalAlerts = useMemo<CriticalReportAlert[]>(() => {
+    if (!currentUser || isLocked || !monitorEnabled) return [];
+    return detectUnacknowledgedCriticalAlerts(reports, acknowledgedAlertKeys);
+  }, [currentUser, isLocked, monitorEnabled, reports, acknowledgedAlertKeys]);
+
+  const handleDismissCriticalAlert = useCallback(
+    (alertKey: string) => {
+      setAcknowledgedAlertKeys((prev) => {
+        const next = new Set(prev);
+        next.add(alertKey);
+        if (monitorUserKey) {
+          saveAcknowledgedAlertKeys(monitorUserKey, next);
+        }
+        return next;
+      });
+    },
+    [monitorUserKey]
+  );
+
+  const handleDismissAllCriticalAlerts = useCallback(() => {
+    setAcknowledgedAlertKeys((prev) => {
+      const next = new Set(prev);
+      criticalAlerts.forEach((a) => next.add(a.alertKey));
+      if (monitorUserKey) {
+        saveAcknowledgedAlertKeys(monitorUserKey, next);
+      }
+      return next;
+    });
+  }, [criticalAlerts, monitorUserKey]);
+
+  const handleReviewCriticalAlert = useCallback(
+    (alert: CriticalReportAlert) => {
+      const matched = reports.find((r) => r.id === alert.reportId);
+      if (matched) {
+        setActiveReport(matched);
+        const needsVerify = matched.parameters?.some(
+          (p) =>
+            p.classification_status === 'Needs Verification' ||
+            p.verification_status === 'needs_review'
+        );
+        setCurrentTab(needsVerify ? 'verification' : 'results');
+      }
+      handleDismissCriticalAlert(alert.alertKey);
+    },
+    [reports, handleDismissCriticalAlert]
+  );
+
+  const handleToggleBackgroundMonitor = useCallback(() => {
+    setMonitorEnabled((prev) => {
+      const next = !prev;
+      if (monitorUserKey) {
+        saveBackgroundMonitorEnabled(monitorUserKey, next);
+      }
+      return next;
+    });
+  }, [monitorUserKey]);
+
+  const handleRunManualMonitorCheck = useCallback(() => {
+    lastBgCheckMsRef.current = Date.now();
+    void loadReports(selectedFamilyFilter);
+  }, [loadReports, selectedFamilyFilter]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -195,6 +364,10 @@ export const App: React.FC = () => {
 
       const created = await ApiClient.uploadReport(formData);
       setActiveReport(created);
+      const activeFbUid = fbUid || auth.currentUser?.uid || null;
+      if (activeFbUid) {
+        void saveCloudReportInCloud(activeFbUid, created).catch(() => {});
+      }
       await loadReports(selectedFamilyFilter);
       showBanner('success', `Successfully decoded "${created.file_name}" (${created.parameters?.length || 0} parameters extracted).`);
       setCurrentTab('verification');
@@ -210,43 +383,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // Authentic Sample Clinical Report Loader
-  const handleLoadSyntheticDemo = async (isImperfect: boolean) => {
-    setLoading(true);
-    setBanner(null);
-    try {
-      const variant = isImperfect ? 'imperfect' : 'comprehensive';
-      const filename = isImperfect
-        ? 'City_Diagnostic_Imperfect_Scan_2026.pdf'
-        : 'Apex_Comprehensive_Pathology_Report_2026.pdf';
-
-      const blob = await ApiClient.fetchSampleReportPdfBlob(variant);
-      const file = new File([blob], filename, { type: 'application/pdf' });
-
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('privacy_mode', 'private_history');
-      formData.append('lab_name', isImperfect ? 'City Diagnostic Clinic' : 'Apex Diagnostics & Clinical PathLabs');
-      formData.append('report_date', new Date().toISOString().slice(0, 10));
-      if (selectedFamilyFilter && selectedFamilyFilter !== 'self') {
-        formData.append('family_member_id', selectedFamilyFilter);
-      }
-
-      const created = await ApiClient.uploadReport(formData);
-      setActiveReport(created);
-      await loadReports(selectedFamilyFilter);
-      if (isImperfect) {
-        setIsQualityRadarOpen(true);
-      }
-      showBanner('success', `Loaded authentic sample clinical PDF "${filename}".`);
-      setCurrentTab('verification');
-    } catch (err: any) {
-      showBanner('error', `Sample report load failed: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Update parameter in workspace
   const handleUpdateParameter = async (paramId: string, updateData: any) => {
     if (!activeReport) return;
@@ -254,6 +390,10 @@ export const App: React.FC = () => {
       await ApiClient.updateParameter(activeReport.id, paramId, updateData);
       const refreshed = await ApiClient.getReport(activeReport.id);
       setActiveReport(refreshed);
+      const activeFbUid = fbUid || auth.currentUser?.uid || null;
+      if (activeFbUid) {
+        void saveCloudReportInCloud(activeFbUid, refreshed).catch(() => {});
+      }
       await loadReports(selectedFamilyFilter);
       showBanner('success', 'Parameter updated and reclassified against printed reference range.');
     } catch (err: any) {
@@ -268,6 +408,10 @@ export const App: React.FC = () => {
       await ApiClient.verifyParameter(activeReport.id, paramId, true);
       const refreshed = await ApiClient.getReport(activeReport.id);
       setActiveReport(refreshed);
+      const activeFbUid = fbUid || auth.currentUser?.uid || null;
+      if (activeFbUid) {
+        void saveCloudReportInCloud(activeFbUid, refreshed).catch(() => {});
+      }
       await loadReports(selectedFamilyFilter);
       showBanner('success', 'Parameter confirmed as verified against original report.');
     } catch (err: any) {
@@ -284,7 +428,11 @@ export const App: React.FC = () => {
   // Delete Report
   const handleDeleteReport = async (reportId: string) => {
     try {
-      await ApiClient.deleteReport(reportId);
+      await ApiClient.deleteReport(reportId).catch(() => {});
+      const activeFbUid = fbUid || auth.currentUser?.uid || null;
+      if (activeFbUid) {
+        await deleteCloudReportInCloud(activeFbUid, reportId).catch(() => {});
+      }
       if (activeReport?.id === reportId) setActiveReport(null);
       await loadReports(selectedFamilyFilter);
       showBanner('success', 'Report removed from your personal archive.');
@@ -315,10 +463,10 @@ export const App: React.FC = () => {
   // Brief verification gate while checking existing persisted session token
   if (!authChecked) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-[#020712] text-cyan-200">
+      <div className="min-h-screen w-full flex items-center justify-center bg-[#0A0A0B] text-zinc-300">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-cyan-300 border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-mono tracking-widest uppercase text-cyan-200/80">
+          <div className="w-7 h-7 border-2 border-zinc-700 border-t-zinc-200 rounded-full animate-spin" />
+          <span className="text-xs font-medium tracking-wide text-zinc-400">
             Restoring Vault Session…
           </span>
         </div>
@@ -366,11 +514,11 @@ export const App: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-[#ECF4F1] via-[#F5FAF8] to-[#E8F2EE] text-[#11221E] font-sans selection:bg-[#0F5C4D]/20 selection:text-[#11221E]">
+    <div className="relative min-h-screen flex flex-col bg-[#0A0A0B] text-zinc-100 font-sans selection:bg-white/20 selection:text-white">
       {gmpQuotaExceeded && (
         <div
           role="alert"
-          className="sticky top-0 z-50 bg-amber-100 border-b border-amber-400 text-amber-950 px-4 py-2.5 text-xs font-medium flex items-center justify-center gap-3 shadow-sm"
+          className="sticky top-0 z-50 bg-amber-500/12 border-b border-amber-400/25 text-amber-100 px-4 py-2.5 text-xs font-medium flex items-center justify-center gap-3"
         >
           <span>
             This app has reached its daily Google Maps demo limit (100 requests/day). To continue using Maps features right away, switch to your own Google Cloud project — ask me to set up your own Google Maps API key, or visit{' '}
@@ -378,7 +526,7 @@ export const App: React.FC = () => {
               href="https://console.cloud.google.com/google/maps-apis/credentials"
               target="_blank"
               rel="noreferrer"
-              className="underline font-bold"
+              className="underline font-semibold text-amber-200"
             >
               Google Cloud Console
             </a>
@@ -398,36 +546,41 @@ export const App: React.FC = () => {
       </div>
 
       {/* Main Content (Offset by sidebar width on desktop) */}
-      <div className="lg:pl-64 flex flex-col flex-1 min-w-0 print-shell-content">
-        {/* Elevated Clinical Top Header Bar */}
-        <header className="sticky top-0 z-30 border-b border-[#D2E2DC] bg-white/95 shadow-[0_2px_14px_rgba(12,31,28,0.04)] px-4 sm:px-8 py-3 flex items-center justify-between gap-4 print:hidden no-print">
-          <div className="min-w-0">
-            <h2 className="text-sm font-extrabold text-[#11221E] tracking-tight truncate">
+      <div className="relative z-10 lg:pl-64 flex flex-col flex-1 min-w-0 print-shell-content">
+        {/* Matte Carbon Architectural Top Bar */}
+        <header className="sticky top-0 z-30 h-14 border-b border-white/[0.07] bg-[#0F0F11]/92 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden no-print">
+          <div className="flex items-center gap-2 min-w-0 text-sm">
+            <span className="hidden sm:inline text-zinc-500 font-normal">Workspace</span>
+            <span className="hidden sm:inline text-zinc-700" aria-hidden="true">/</span>
+            <h2 className="font-semibold text-zinc-100 tracking-[-0.01em] truncate">
               {pageTitle}
             </h2>
             {activeReport && (currentTab === 'verification' || currentTab === 'results') && (
-              <p className="text-[11px] font-mono truncate text-[#0F5C4D]">
-                {activeReport.file_name}
-              </p>
+              <>
+                <span className="text-zinc-700" aria-hidden="true">/</span>
+                <span className="text-xs font-mono truncate text-zinc-400 max-w-[220px]">
+                  {activeReport.file_name}
+                </span>
+              </>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {loading && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EAF4F0] text-[#0F5C4D] text-xs font-medium">
-                <span className="inline-block w-3 h-3 border-2 border-[#0F5C4D] border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center gap-1.5 px-2.5 py-1 text-zinc-300 text-xs font-medium">
+                <span className="inline-block w-3 h-3 border-2 border-zinc-600 border-t-zinc-200 rounded-full animate-spin" />
                 <span className="hidden sm:inline">Processing…</span>
               </div>
             )}
 
             {/* Family Profile Switcher */}
             {familyMembers.length > 0 && (
-              <div className="hidden md:flex items-center bg-[#F4F8F6] border border-[#D4E2DA] rounded-xl px-2.5 py-1.5 text-xs text-[#152420]">
-                <Users className="w-3.5 h-3.5 text-[#0F5C4D] mr-1.5 shrink-0" />
+              <div className="hidden md:flex items-center bg-[#18181B] hover:bg-[#1F1F23] border border-white/[0.09] rounded-lg px-2.5 h-8 text-xs text-zinc-200 transition-colors">
+                <Users className="w-3.5 h-3.5 text-zinc-400 mr-1.5 shrink-0" />
                 <select
                   value={selectedFamilyFilter}
                   onChange={(e) => setSelectedFamilyFilter(e.target.value)}
-                  className="bg-transparent text-[#152420] focus:outline-none cursor-pointer font-medium"
+                  className="bg-transparent text-zinc-200 focus:outline-none cursor-pointer font-medium [&>option]:bg-[#141417] [&>option]:text-zinc-100"
                   aria-label="Profile Filter"
                 >
                   <option value="">All Profiles</option>
@@ -441,14 +594,20 @@ export const App: React.FC = () => {
               </div>
             )}
 
-            {/* High-Contrast Clearly Labeled Language Selector */}
-            <div className="flex items-center gap-1.5 bg-[#EAF4F0] border border-[#0F5C4D]/35 rounded-xl px-3 py-1.5 text-xs text-[#0F5C4D] shadow-2xs">
-              <Globe className="w-3.5 h-3.5 text-[#0F5C4D] shrink-0" />
-              <span className="hidden md:inline text-[11px] font-bold">Language:</span>
+            {/* Language Selector */}
+            <div className="flex items-center gap-1.5 bg-[#18181B] hover:bg-[#1F1F23] border border-white/[0.09] rounded-lg px-2.5 h-8 text-xs text-zinc-200 transition-colors">
+              <Globe className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               <select
                 value={currentLang}
-                onChange={(e) => setCurrentLang(e.target.value)}
-                className="bg-transparent text-[#0F5C4D] focus:outline-none cursor-pointer font-bold"
+                onChange={(e) => {
+                  const nextLang = e.target.value;
+                  setCurrentLang(nextLang);
+                  const activeFbUid = fbUid || auth.currentUser?.uid || null;
+                  if (activeFbUid) {
+                    void updateUserPreferredLanguageInCloud(activeFbUid, nextLang).catch(() => {});
+                  }
+                }}
+                className="bg-transparent text-zinc-200 focus:outline-none cursor-pointer font-medium [&>option]:bg-[#141417] [&>option]:text-zinc-100"
                 aria-label="Language selection"
               >
                 <option value="en">English</option>
@@ -457,31 +616,31 @@ export const App: React.FC = () => {
               </select>
             </div>
 
-            {/* Primary Upload CTA */}
-            {currentTab !== 'verification' && (
-              <button
-                type="button"
-                onClick={() => setCurrentTab('upload')}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <UploadCloud className="w-3.5 h-3.5" />
-                <span>Upload Report</span>
-              </button>
-            )}
-
-            {/* Return to Live 3D Lock Screen */}
+            {/* Lock Workspace Button */}
             <button
               type="button"
               onClick={() => {
                 setManualLock(true);
                 setIsLocked(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0C1F1C] hover:bg-[#14332E] text-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Lock workspace and show Live 3D Lock Screen"
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-[#18181B] hover:bg-[#222227] border border-white/[0.09] text-zinc-200 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Lock workspace and return to Lock Screen"
             >
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 text-zinc-400" />
               <span className="hidden sm:inline">Lock</span>
             </button>
+
+            {/* Primary CTA */}
+            {currentTab !== 'verification' && (
+              <button
+                type="button"
+                onClick={() => setCurrentTab('upload')}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 h-8 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Upload Report</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -491,15 +650,15 @@ export const App: React.FC = () => {
             <div
               className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 ${
                 banner.type === 'error'
-                  ? 'bg-rose-50 border-rose-200 text-rose-900'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  ? 'bg-rose-500/10 border-rose-400/25 text-rose-200'
+                  : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200'
               }`}
             >
               <div className="flex items-center gap-2 font-medium">
                 {banner.type === 'error' ? (
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 <span>{banner.message}</span>
               </div>
@@ -520,15 +679,18 @@ export const App: React.FC = () => {
           {currentTab === 'dashboard' && (
             <PatientDashboard
               reports={reports}
-              onUploadFile={handleUploadFile}
               onSelectReport={handleSelectReport}
               onDeleteReport={handleDeleteReport}
               onDownloadPdf={handleDownloadPdf}
-              onLoadSyntheticDemo={handleLoadSyntheticDemo}
               onNavigateTab={(tab) => setCurrentTab(tab)}
               loading={loading}
               userName={currentUser?.full_name}
               selectedFamilyFilter={selectedFamilyFilter}
+              monitorEnabled={monitorEnabled}
+              onToggleMonitor={handleToggleBackgroundMonitor}
+              onRunMonitorCheck={handleRunManualMonitorCheck}
+              lastMonitorCheckAt={lastMonitorCheckAt}
+              activeCriticalAlertCount={criticalAlerts.length}
             />
           )}
 
@@ -628,21 +790,23 @@ export const App: React.FC = () => {
               initialSubTab="privacy"
               onLogout={handleLogout}
               onFamilyUpdated={loadFamilyMembers}
+              monitorEnabled={monitorEnabled}
+              onToggleMonitor={handleToggleBackgroundMonitor}
             />
           )}
 
           {currentTab === 'help' && <HelpView />}
         </main>
 
-        {/* Quiet Clinical Footer */}
-        <footer className="border-t border-[#D4E2DA] bg-white py-5 px-4 sm:px-8 text-xs text-[#546A61] print:hidden no-print">
+        {/* Quiet Carbon Clinical Footer */}
+        <footer className="border-t border-white/[0.07] bg-[#0F0F11] py-5 px-4 sm:px-8 text-xs text-zinc-400 print:hidden no-print">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
             <div>
-              <span className="font-semibold text-[#152420]">LabLens AI</span>
-              <span className="mx-2 text-[#B8CEC2]">·</span>
+              <span className="font-semibold text-zinc-100">LabLens</span>
+              <span className="mx-2 text-zinc-700">·</span>
               <span>Understand your laboratory reports and prepare for informed care conversations.</span>
             </div>
-            <div className="text-[11px] text-[#6B8077]">
+            <div className="text-[11px] text-zinc-500">
               Educational companion — not a substitute for professional medical advice.
             </div>
           </div>
@@ -671,6 +835,14 @@ export const App: React.FC = () => {
             onDownloadPdf={() => handleDownloadPdf()}
           />
         )}
+
+        {/* Persistent Background Critical Biomarker Alert Toasts */}
+        <CriticalMarkerToast
+          alerts={criticalAlerts}
+          onReviewReport={handleReviewCriticalAlert}
+          onDismissAlert={handleDismissCriticalAlert}
+          onDismissAll={handleDismissAllCriticalAlerts}
+        />
 
         {/* Floating Evidence-Backed Educational Assistant */}
         <ChatAssistant

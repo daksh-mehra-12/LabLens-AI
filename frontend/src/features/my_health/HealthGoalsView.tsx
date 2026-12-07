@@ -465,7 +465,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       case 'on_target':
         return {
           label: 'On Target',
-          badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          badgeClass: 'bg-emerald-500/12 text-emerald-300 border-emerald-400/25',
           barClass: 'bg-emerald-600',
           markerClass: 'bg-emerald-600 ring-emerald-200',
           Icon: CheckCircle2,
@@ -473,15 +473,15 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       case 'near_target':
         return {
           label: 'Near Target',
-          badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+          badgeClass: 'bg-amber-500/12 text-amber-300 border-amber-400/25',
           barClass: 'bg-amber-500',
-          markerClass: 'bg-amber-500 ring-amber-200',
+          markerClass: 'bg-amber-500 ring-amber-400/25',
           Icon: Sparkles,
         };
       case 'above_target':
         return {
           label: 'Above Target',
-          badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+          badgeClass: 'bg-rose-500/12 text-rose-300 border-rose-400/25',
           barClass: 'bg-rose-600',
           markerClass: 'bg-rose-600 ring-rose-200',
           Icon: ArrowUpRight,
@@ -489,15 +489,15 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       case 'below_target':
         return {
           label: 'Below Target',
-          badgeClass: 'bg-amber-50 text-amber-900 border-amber-300',
+          badgeClass: 'bg-amber-500/12 text-amber-200 border-amber-400/30',
           barClass: 'bg-amber-600',
-          markerClass: 'bg-amber-600 ring-amber-200',
+          markerClass: 'bg-amber-600 ring-amber-400/25',
           Icon: ArrowDownRight,
         };
       default:
         return {
           label: 'Awaiting Reading',
-          badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+          badgeClass: 'bg-white/[0.05] text-zinc-300 border-white/[0.09]',
           barClass: 'bg-slate-400',
           markerClass: 'bg-slate-400 ring-slate-200',
           Icon: Clock,
@@ -508,13 +508,13 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#D4E2DA]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-white/[0.09]">
         <div>
-          <p className="text-xs font-medium text-[#204D3B] mb-1">Personal Biomarker Targets</p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#152420] tracking-tight">
+          <p className="text-xs font-medium text-zinc-300 mb-1">Personal Biomarker Targets</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Health Goals
           </h1>
-          <p className="text-sm text-[#4F635B] mt-1 max-w-2xl">
+          <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
             Set personal target ranges for key lab parameters and track how each new report moves you closer to your goal.
           </p>
         </div>
@@ -522,7 +522,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add Health Goal</span>
@@ -531,50 +531,50 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
 
       {/* KPI Summary Strip (Clean Single-Elevation Surface) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#D4E2DA] rounded-xl p-4">
-          <div className="text-xs text-[#546A61] font-medium">Active Goals</div>
-          <div className="mt-1.5 text-2xl font-bold text-[#152420] font-mono tabular-nums">
+        <div className="bg-[#141417]/90 border border-white/[0.09] rounded-xl p-4">
+          <div className="text-xs text-zinc-400 font-medium">Active Goals</div>
+          <div className="mt-1.5 text-2xl font-bold text-white font-mono tabular-nums">
             {stats.total}
           </div>
-          <div className="text-xs text-[#6B8077] mt-1">Tracked biomarkers</div>
+          <div className="text-xs text-zinc-400 mt-1">Tracked biomarkers</div>
         </div>
 
-        <div className="bg-white border border-[#D4E2DA] rounded-xl p-4">
-          <div className="text-xs text-emerald-700 font-medium">On Target</div>
-          <div className="mt-1.5 text-2xl font-bold text-emerald-700 font-mono tabular-nums">
+        <div className="bg-[#141417]/90 border border-white/[0.09] rounded-xl p-4">
+          <div className="text-xs text-emerald-300 font-medium">On Target</div>
+          <div className="mt-1.5 text-2xl font-bold text-emerald-300 font-mono tabular-nums">
             {stats.onTarget}
           </div>
-          <div className="text-xs text-[#6B8077] mt-1">Within personal range</div>
+          <div className="text-xs text-zinc-400 mt-1">Within personal range</div>
         </div>
 
-        <div className="bg-white border border-[#D4E2DA] rounded-xl p-4">
-          <div className="text-xs text-amber-700 font-medium">Near Target</div>
-          <div className="mt-1.5 text-2xl font-bold text-amber-700 font-mono tabular-nums">
+        <div className="bg-[#141417]/90 border border-white/[0.09] rounded-xl p-4">
+          <div className="text-xs text-amber-300 font-medium">Near Target</div>
+          <div className="mt-1.5 text-2xl font-bold text-amber-300 font-mono tabular-nums">
             {stats.nearTarget}
           </div>
-          <div className="text-xs text-[#6B8077] mt-1">Close to target bound</div>
+          <div className="text-xs text-zinc-400 mt-1">Close to target bound</div>
         </div>
 
-        <div className="bg-white border border-[#D4E2DA] rounded-xl p-4">
-          <div className="text-xs text-rose-700 font-medium">Needs Focus</div>
-          <div className="mt-1.5 text-2xl font-bold text-rose-700 font-mono tabular-nums">
+        <div className="bg-[#141417]/90 border border-white/[0.09] rounded-xl p-4">
+          <div className="text-xs text-rose-300 font-medium">Needs Focus</div>
+          <div className="mt-1.5 text-2xl font-bold text-rose-300 font-mono tabular-nums">
             {stats.offTarget}
           </div>
-          <div className="text-xs text-[#6B8077] mt-1">Outside target range</div>
+          <div className="text-xs text-zinc-400 mt-1">Outside target range</div>
         </div>
       </div>
 
       {/* Inline Error */}
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-400/25 text-xs text-rose-300 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="p-1 text-rose-600 hover:bg-rose-100 rounded-lg cursor-pointer"
+            className="p-1 text-rose-400 hover:bg-rose-500/25 rounded-lg cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -583,13 +583,13 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
 
       {/* Create / Edit Health Goal Form Panel */}
       {isFormOpen && (
-        <div className="bg-white border border-[#0F5C4D]/35 rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-[#E3ECE7] pb-3.5">
+        <div className="bg-[#141417]/90 border border-white/[0.18]/35 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex items-center justify-between border-b border-white/[0.10] pb-3.5">
             <div>
-              <h2 className="text-base font-bold text-[#152420]">
+              <h2 className="text-base font-bold text-white">
                 {editingGoalId ? 'Edit Health Goal' : 'Set a New Biomarker Target'}
               </h2>
-              <p className="text-xs text-[#546A61] mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 Pick a parameter from your uploaded reports or choose a common clinical biomarker below.
               </p>
             </div>
@@ -599,7 +599,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                 setIsFormOpen(false);
                 resetForm();
               }}
-              className="p-2 rounded-lg text-[#546A61] hover:bg-[#EEF5F1] cursor-pointer"
+              className="p-2 rounded-lg text-zinc-400 hover:bg-white/[0.08] cursor-pointer"
               aria-label="Close goal form"
             >
               <X className="w-4 h-4" />
@@ -608,7 +608,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
 
           {/* Quick-Select Parameter Selector */}
           <div>
-            <label className="block text-xs font-semibold text-[#152420] mb-2">
+            <label className="block text-xs font-semibold text-white mb-2">
               Quick Fill from Your Reports & Common Tests
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -619,8 +619,8 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   onClick={() => applyPresetOption(opt)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     testName.toLowerCase() === opt.test_name.toLowerCase()
-                      ? 'bg-[#0F5C4D] text-white border-[#0F5C4D]'
-                      : 'bg-[#F4F8F6] text-[#284038] border-[#D4E2DA] hover:border-[#0F5C4D]'
+                      ? 'bg-[#232329] text-white border-white/[0.18]'
+                      : 'bg-white/[0.03] text-zinc-300 border-white/[0.09] hover:border-white/[0.22]'
                   }`}
                 >
                   {opt.test_name}
@@ -633,7 +633,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
           <form onSubmit={handleSaveGoal} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+                <label className="block text-xs font-semibold text-white mb-1.5">
                   Lab Parameter Name
                 </label>
                 <input
@@ -642,11 +642,11 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   value={testName}
                   onChange={(e) => setTestName(e.target.value)}
                   placeholder="e.g. HbA1c, LDL Cholesterol, Vitamin D"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm text-white focus:outline-none focus:border-zinc-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+                <label className="block text-xs font-semibold text-white mb-1.5">
                   Unit
                 </label>
                 <input
@@ -654,14 +654,14 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="e.g. %, mg/dL, ng/mL"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm text-white focus:outline-none focus:border-zinc-400"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+                <label className="block text-xs font-semibold text-white mb-1.5">
                   Target Minimum (Optional)
                 </label>
                 <input
@@ -670,11 +670,11 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   value={targetLow}
                   onChange={(e) => setTargetLow(e.target.value)}
                   placeholder="e.g. 4.0"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm font-mono text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm font-mono text-white focus:outline-none focus:border-zinc-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+                <label className="block text-xs font-semibold text-white mb-1.5">
                   Target Maximum (Optional)
                 </label>
                 <input
@@ -683,24 +683,24 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   value={targetHigh}
                   onChange={(e) => setTargetHigh(e.target.value)}
                   placeholder="e.g. 5.6"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm font-mono text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm font-mono text-white focus:outline-none focus:border-zinc-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+                <label className="block text-xs font-semibold text-white mb-1.5">
                   Target Review Date
                 </label>
                 <input
                   type="date"
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm text-white focus:outline-none focus:border-zinc-400"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#152420] mb-1.5">
+              <label className="block text-xs font-semibold text-white mb-1.5">
                 Personal Plan / Lifestyle Note (Optional)
               </label>
               <input
@@ -708,7 +708,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. 30-min brisk walk daily and reduce refined sugar before next 12-week test"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#C6D8CE] text-sm text-[#152420] focus:outline-none focus:border-[#0F5C4D]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#141417]/90 border border-white/[0.10] text-sm text-white focus:outline-none focus:border-zinc-400"
               />
             </div>
 
@@ -719,14 +719,14 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   setIsFormOpen(false);
                   resetForm();
                 }}
-                className="px-4 py-2 rounded-xl border border-[#C6D8CE] text-xs font-semibold text-[#3C5249] hover:bg-[#F4F8F6] cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-white/[0.10] text-xs font-semibold text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Saving…' : editingGoalId ? 'Save Changes' : 'Create Goal'}
               </button>
@@ -738,7 +738,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       {/* Filter Bar */}
       {evaluatedGoals.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white border border-[#D4E2DA]">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#141417]/90 border border-white/[0.09]">
             {[
               { id: 'all' as const, label: `All Goals (${stats.total})` },
               { id: 'on_target' as const, label: `On Target (${stats.onTarget})` },
@@ -750,15 +750,15 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                 onClick={() => setFilterStatus(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   filterStatus === tab.id
-                    ? 'bg-[#0F5C4D] text-white'
-                    : 'text-[#4F635B] hover:text-[#152420]'
+                    ? 'bg-[#232329] text-white'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
-          <p className="text-xs text-[#546A61]">
+          <p className="text-xs text-zinc-400">
             Progress updates automatically whenever you upload or verify a lab report.
           </p>
         </div>
@@ -768,16 +768,16 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2].map((i) => (
-            <div key={i} className="h-48 rounded-2xl bg-white border border-[#D4E2DA] animate-pulse" />
+            <div key={i} className="h-48 rounded-2xl bg-[#141417]/90 border border-white/[0.09] animate-pulse" />
           ))}
         </div>
       ) : visibleGoals.length === 0 ? (
-        <div className="bg-white border border-[#D4E2DA] rounded-2xl p-10 text-center space-y-3">
-          <Target className="w-9 h-9 text-[#0F5C4D] mx-auto" />
-          <h3 className="text-base font-bold text-[#152420]">
+        <div className="bg-[#141417]/90 border border-white/[0.09] rounded-2xl p-10 text-center space-y-3">
+          <Target className="w-9 h-9 text-zinc-300 mx-auto" />
+          <h3 className="text-base font-bold text-white">
             {evaluatedGoals.length === 0 ? 'No Health Goals Set Yet' : 'No Goals Match This Filter'}
           </h3>
-          <p className="text-xs text-[#546A61] max-w-md mx-auto">
+          <p className="text-xs text-zinc-400 max-w-md mx-auto">
             {evaluatedGoals.length === 0
               ? 'Define target ranges for biomarkers like HbA1c, LDL Cholesterol, Hemoglobin, or Vitamin D to visually track progress across your lab reports.'
               : 'Try switching back to All Goals to inspect all tracked biomarkers.'}
@@ -786,7 +786,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
             <button
               type="button"
               onClick={openCreateForm}
-              className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F5C4D] hover:bg-[#0B463B] text-white text-xs font-semibold cursor-pointer"
+              className="mt-2 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#232329] hover:bg-[#2C2C33] text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Set Your First Target</span>
@@ -803,15 +803,15 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
             return (
               <div
                 key={item.goal.id}
-                className="bg-white border border-[#D4E2DA] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#0F5C4D]/50 transition-colors"
+                className="bg-[#141417]/90 border border-white/[0.09] rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-white/[0.22]/50 transition-colors"
               >
                 {/* Top Row: Name + Color-Coded Status Badge */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-base font-bold text-[#152420] truncate">
+                    <h3 className="text-base font-bold text-white truncate">
                       {item.goal.test_name}
                     </h3>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#546A61] mt-0.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-0.5">
                       <span>Target: {formatTargetRange(item.goal.target_low, item.goal.target_high, unitLabel)}</span>
                       {item.goal.target_date && (
                         <>
@@ -837,32 +837,32 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                 {/* Current Value & Delta Row */}
                 <div className="flex items-end justify-between gap-4">
                   <div>
-                    <div className="text-xs text-[#546A61]">Latest Verified Reading</div>
+                    <div className="text-xs text-zinc-400">Latest Verified Reading</div>
                     {item.latestValue !== null ? (
                       <div className="flex items-baseline gap-1.5 mt-0.5">
-                        <span className="text-2xl font-bold text-[#152420] font-mono tabular-nums">
+                        <span className="text-2xl font-bold text-white font-mono tabular-nums">
                           {formatNum(item.latestValue)}
                         </span>
                         {unitLabel && (
-                          <span className="text-xs font-medium text-[#546A61]">{unitLabel}</span>
+                          <span className="text-xs font-medium text-zinc-400">{unitLabel}</span>
                         )}
                       </div>
                     ) : (
-                      <div className="text-sm font-semibold text-[#546A61] mt-1">
+                      <div className="text-sm font-semibold text-zinc-400 mt-1">
                         No report reading yet
                       </div>
                     )}
                   </div>
 
                   <div className="text-right">
-                    <div className="text-xs font-semibold text-[#152420] font-mono tabular-nums">
+                    <div className="text-xs font-semibold text-white font-mono tabular-nums">
                       {item.latestValue !== null ? `${item.progressPercent}% toward target` : '0%'}
                     </div>
                     {item.latestDate ? (
-                      <div className="text-xs text-[#546A61] mt-0.5">
+                      <div className="text-xs text-zinc-400 mt-0.5">
                         {item.latestDate}
                         {item.deltaFromPrevious !== null && (
-                          <span className="ml-1.5 font-mono tabular-nums text-[#204D3B]">
+                          <span className="ml-1.5 font-mono tabular-nums text-zinc-300">
                             ({item.deltaFromPrevious > 0 ? '+' : ''}
                             {formatNum(item.deltaFromPrevious)})
                           </span>
@@ -873,7 +873,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('upload')}
-                          className="text-xs font-semibold text-[#0F5C4D] hover:underline mt-0.5 cursor-pointer"
+                          className="text-xs font-semibold text-zinc-300 hover:underline mt-0.5 cursor-pointer"
                         >
                           Upload report
                         </button>
@@ -885,7 +885,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                 {/* Visual Progress Bar + Target Zone Scale */}
                 <div className="space-y-2">
                   {/* Overall Goal Progress Bar */}
-                  <div className="w-full h-2.5 rounded-full bg-[#EAF1ED] overflow-hidden">
+                  <div className="w-full h-2.5 rounded-full bg-white/[0.04] overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${meta.barClass}`}
                       style={{ width: `${item.latestValue !== null ? item.progressPercent : 4}%` }}
@@ -895,7 +895,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                   {/* Relative Range Indicator Track showing target band and current position */}
                   {item.latestValue !== null && (
                     <div className="relative h-5 flex items-center">
-                      <div className="w-full h-1.5 rounded-full bg-[#E3ECE7] relative overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-white/[0.04] relative overflow-hidden">
                         <div
                           className="absolute top-0 bottom-0 bg-emerald-200/90"
                           style={{
@@ -912,10 +912,10 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between text-xs text-[#546A61]">
+                  <div className="flex items-center justify-between text-xs text-zinc-400">
                     <span>{item.distanceLabel}</span>
                     {item.latestValue !== null && (
-                      <span className="text-[11px] text-emerald-700 font-medium">
+                      <span className="text-[11px] text-emerald-300 font-medium">
                         Green zone = Target
                       </span>
                     )}
@@ -924,31 +924,31 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
 
                 {/* Optional Notes */}
                 {item.goal.notes && (
-                  <p className="text-xs text-[#4F635B] bg-[#F5F9F7] px-3 py-2 rounded-lg">
+                  <p className="text-xs text-zinc-400 bg-white/[0.04] px-3 py-2 rounded-lg">
                     {item.goal.notes}
                   </p>
                 )}
 
                 {/* Card Actions */}
-                <div className="pt-3 border-t border-[#E6EFEA] flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-white/[0.10] flex items-center justify-between gap-2">
                   {onInspectTrend && (item.goal.canonical_code || item.latestValue !== null) ? (
                     <button
                       type="button"
                       onClick={() => onInspectTrend(item.goal.canonical_code || item.goal.test_name)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5C4D] hover:text-[#083B31] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer"
                     >
                       <TrendingUp className="w-3.5 h-3.5" />
                       <span>View Trend</span>
                     </button>
                   ) : (
-                    <span className="text-xs text-[#6B8077]">Personal target</span>
+                    <span className="text-xs text-zinc-400">Personal target</span>
                   )}
 
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => openEditForm(item.goal)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#3C5249] hover:bg-[#EEF5F1] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:bg-white/[0.08] cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span>Edit</span>
@@ -956,7 +956,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteGoal(item.goal.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-300 hover:bg-rose-500/20 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove</span>
@@ -970,7 +970,7 @@ export const HealthGoalsView: React.FC<HealthGoalsViewProps> = ({
       )}
 
       {/* Educational Footnote */}
-      <p className="text-xs text-[#546A61] pt-2">
+      <p className="text-xs text-zinc-400 pt-2">
         Personal Health Goals help you organize and monitor lab trends over time. Always confirm appropriate target ranges with your healthcare provider.
       </p>
     </div>

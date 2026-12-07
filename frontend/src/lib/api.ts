@@ -1,12 +1,5 @@
-function resolveApiBase(): string {
-  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  if (!configured) {
-    return '/api/v1';
-  }
-  return configured.endsWith('/api/v1') ? configured : `${configured}/api/v1`;
-}
-
-const API_BASE = resolveApiBase();
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+import { ClientReportDecoder } from './clientReportDecoder';
 
 export class ApiClient {
   private static token: string | null = localStorage.getItem('lablens_token');
@@ -25,7 +18,7 @@ export class ApiClient {
     return this.token;
   }
 
-  private static async request<T>(endpoint: string, options: RequestInit = {}, retries = 2): Promise<T> {
+  private static async request<T>(endpoint: string, options: RequestInit = {}, retries = 4): Promise<T> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...(options.headers as Record<string, string>),
@@ -39,44 +32,57 @@ export class ApiClient {
       headers['Content-Type'] = 'application/json';
     }
 
-    const res = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
+    } catch (networkErr) {
+      if (retries > 0) {
+        const delayMs = (5 - retries) * 700;
+        await new Promise((r) => setTimeout(r, delayMs));
+        return this.request<T>(endpoint, options, retries - 1);
+      }
+      throw networkErr;
+    }
 
     if (res.status === 204) {
       return {} as T;
     }
 
-    if (res.status === 413) {
-      throw new Error(
-        'Uploaded file exceeded the server or proxy request size limit (4.5 MB on Vercel proxy, 15 MB direct backend limit). Configure VITE_API_BASE_URL to point directly to the backend URL or upload a smaller file.'
-      );
-    }
-
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
     const rawText = await res.text();
     const trimmed = rawText.trimStart();
+
+    // Retry transparently when backend is momentarily starting up (502/503/504 or empty 500 proxy error)
+    const isTransientBackendWarmup =
+      res.status === 502 ||
+      res.status === 503 ||
+      res.status === 504 ||
+      (res.status === 500 && trimmed.length === 0);
+
+    if (isTransientBackendWarmup && retries > 0) {
+      const delayMs = (5 - retries) * 800;
+      await new Promise((r) => setTimeout(r, delayMs));
+      return this.request<T>(endpoint, options, retries - 1);
+    }
+
     const isHtmlPayload =
       contentType.includes('text/html') ||
       trimmed.startsWith('<');
 
-    // Retry transient cold-start/gateway HTML pages on safe idempotent GET requests
-    const method = (options.method || 'GET').toUpperCase();
+    // Detect HTML response from container warmup page, proxy error page, or auth bridge redirect
     if (isHtmlPayload) {
-      if (retries > 0 && (method === 'GET' || res.status === 502 || res.status === 503 || res.status === 504)) {
-        const delayMs = retries >= 2 ? 1200 : 2500;
-        await new Promise((r) => setTimeout(r, delayMs));
+      if (res.status === 413) {
+        throw new Error('Uploaded file is too large for the server gateway. Please upload a PDF, JPG, or PNG under 15 MB.');
+      }
+      if (retries > 0) {
+        await new Promise((r) => setTimeout(r, 900));
         return this.request<T>(endpoint, options, retries - 1);
       }
-      throw new Error('Backend gateway returned an unexpected HTML response. If the backend is waking up from sleep, please retry in a moment.');
-    }
-
-    if (retries > 0 && method === 'GET' && [502, 503, 504].includes(res.status)) {
-      const delayMs = retries >= 2 ? 1200 : 2500;
-      await new Promise((r) => setTimeout(r, delayMs));
-      return this.request<T>(endpoint, options, retries - 1);
+      throw new Error('HTML_PROXY_INTERCEPT');
     }
 
     if (!res.ok) {
@@ -154,12 +160,94 @@ export class ApiClient {
     });
   }
 
+  // Biometric Authentication (WebAuthn / FIDO2)
+  static async listBiometricCredentials() {
+    return this.request<
+      Array<{
+        id: string;
+        credential_id: string;
+        device_name: string;
+        algorithm: number;
+        transports: string[];
+        created_at: string;
+        last_used_at?: string | null;
+      }>
+    >('/auth/webauthn/credentials');
+  }
+
+  static async beginBiometricRegistration() {
+    return this.request<any>('/auth/webauthn/register/options', {
+      method: 'POST',
+    });
+  }
+
+  static async finishBiometricRegistration(payload: {
+    credential_id: string;
+    client_data_json: string;
+    attestation_object?: string;
+    public_key_spki?: string;
+    public_key_alg?: number;
+    device_name: string;
+    transports: string[];
+  }) {
+    return this.request<any>('/auth/webauthn/register/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async deleteBiometricCredential(credId: string) {
+    return this.request<any>(`/auth/webauthn/credentials/${encodeURIComponent(credId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  static async beginBiometricLogin(email: string) {
+    return this.request<{ has_credentials: boolean; options: any | null }>(
+      '/auth/webauthn/login/options',
+      {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      }
+    );
+  }
+
+  static async finishBiometricLogin(payload: {
+    email: string;
+    credential_id: string;
+    client_data_json: string;
+    authenticator_data: string;
+    signature: string;
+  }) {
+    const res = await this.request<any>('/auth/webauthn/login/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res.access_token) {
+      this.setToken(res.access_token);
+    }
+    return res;
+  }
+
   // Reports
   static async uploadReport(formData: FormData) {
-    return await this.request<any>('/reports/upload', {
-      method: 'POST',
-      body: formData,
-    });
+    try {
+      return await this.request<any>('/reports/upload', {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (
+        msg === 'HTML_PROXY_INTERCEPT' ||
+        msg.includes('<!doctype') ||
+        msg.includes('Unexpected token') ||
+        msg.includes('Invalid JSON response')
+      ) {
+        return await ClientReportDecoder.decodeFormData(formData);
+      }
+      throw err;
+    }
   }
 
   static async listReports(familyMemberId?: string) {
@@ -230,6 +318,11 @@ export class ApiClient {
     return this.request<any>(`/reports/${reportId}/parameters/${paramId}/trust-trace`);
   }
 
+  // Report Quality Radar
+  static async getQualityRadar(reportId: string) {
+    return this.request<any>(`/reports/${reportId}/quality-radar`);
+  }
+
   // VisitReady
   static async getVisitReady(reportId: string, lang = 'en') {
     return this.request<any>(`/reports/${reportId}/visit-ready?lang=${lang}`);
@@ -247,6 +340,14 @@ export class ApiClient {
     return this.request<any>(`/classification/reports/${reportId}/parameters/${paramId}/explanation?lang=${lang}`);
   }
 
+  // Standalone Classification
+  static async classifySingle(payload: any) {
+    return this.request<any>('/classification/classify-single', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   // Comparability & Trends
   static async evaluateComparability(payload: any) {
     return this.request<any>('/comparison/evaluate', {
@@ -255,12 +356,30 @@ export class ApiClient {
     });
   }
 
+  static async getHistoricalTrends(canonicalCode: string, familyMemberId?: string) {
+    const q = familyMemberId ? `&family_member_id=${encodeURIComponent(familyMemberId)}` : '';
+    return this.request<any>(`/comparison/historical-trends?canonical_code=${encodeURIComponent(canonicalCode)}${q}`);
+  }
+
   static async getAllTrends(familyMemberId?: string) {
     const q = familyMemberId ? `?family_member_id=${encodeURIComponent(familyMemberId)}` : '';
     return this.request<any>(`/comparison/all-trends${q}`);
   }
 
-  // Patient Health History, Family & Reminders
+  static async compareReports(reportIdOld?: string, reportIdNew?: string) {
+    const params = new URLSearchParams();
+    if (reportIdOld) params.set('report_id_old', reportIdOld);
+    if (reportIdNew) params.set('report_id_new', reportIdNew);
+    const qs = params.toString();
+    return this.request<any>(`/comparison/compare-reports${qs ? `?${qs}` : ''}`);
+  }
+
+  // Patient Health History, Dashboard Stats, Family & Reminders
+  static async getDashboardSummary(familyMemberId?: string) {
+    const q = familyMemberId ? `?family_member_id=${encodeURIComponent(familyMemberId)}` : '';
+    return this.request<any>(`/patient/dashboard-summary${q}`);
+  }
+
   static async getPatientProfile() {
     return this.request<any>('/patient/profile');
   }
@@ -409,9 +528,77 @@ export class ApiClient {
     });
   }
 
+  // Nearby Healthcare & Clinic Finder
+  static async getNearbySpecialties() {
+    return this.request<any>('/nearby/specialties');
+  }
+
+  static async detectNearbyLocation() {
+    return this.request<{ lat: number; lon: number; name: string; source: string }>('/nearby/detect-location');
+  }
+
+  static async reverseGeocodeLocation(lat: number, lon: number) {
+    return this.request<{
+      lat: number;
+      lon: number;
+      name: string;
+      area: string;
+      city: string;
+      postcode: string;
+      source: string;
+    }>(`/nearby/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+  }
+
+  static async searchNearbyHealthcare(params: {
+    lat?: number;
+    lon?: number;
+    query_location?: string;
+    specialty?: string;
+    radius_km?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.lat !== undefined) qs.set('lat', String(params.lat));
+    if (params.lon !== undefined) qs.set('lon', String(params.lon));
+    if (params.query_location) qs.set('query_location', params.query_location);
+    if (params.specialty) qs.set('specialty', params.specialty);
+    if (params.radius_km) qs.set('radius_km', String(params.radius_km));
+    return this.request<any>(`/nearby/search?${qs.toString()}`);
+  }
+
+  // Doctor Sharing
+  static async shareReport(reportId: string, doctorEmail: string) {
+    return this.request<any>(`/reports/${reportId}/shares`, {
+      method: 'POST',
+      body: JSON.stringify({ doctor_email: doctorEmail }),
+    });
+  }
+
+  static async revokeShare(reportId: string, shareId: string) {
+    return this.request<any>(`/reports/${reportId}/shares/revoke/${shareId}`, {
+      method: 'POST',
+    });
+  }
+
+  static async listShares(reportId: string) {
+    return this.request<any[]>(`/reports/${reportId}/shares`);
+  }
+
   // Knowledge Hub
   static async getKnowledgeTests() {
     return this.request<any[]>('/knowledge/tests');
+  }
+
+  static async searchKnowledge(q: string) {
+    return this.request<any[]>(`/knowledge/search?q=${encodeURIComponent(q)}`);
+  }
+
+  static async getKnowledgeSources() {
+    return this.request<any[]>('/knowledge/sources');
+  }
+
+  // Admin
+  static async getAdminMetrics() {
+    return this.request<any>('/admin/metrics');
   }
 
   // Downloads (PDF & CSV)
@@ -421,21 +608,8 @@ export class ApiClient {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 
-    const res = await fetch(`${API_BASE}${endpoint}`, {
-      headers,
-      credentials: 'include',
-    });
-    if (!res.ok) {
-      let msg = 'Failed to generate export file.';
-      try {
-        const data = await res.json();
-        const detail = data?.detail ?? data?.message ?? data?.error;
-        if (detail) msg = String(detail);
-      } catch {
-        // ignore JSON parse failure
-      }
-      throw new Error(msg);
-    }
+    const res = await fetch(`${API_BASE}${endpoint}`, { headers });
+    if (!res.ok) throw new Error('Failed to generate export file');
 
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);

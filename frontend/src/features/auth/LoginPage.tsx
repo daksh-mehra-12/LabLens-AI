@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Eye,
   EyeOff,
@@ -13,11 +13,6 @@ import {
 import { ApiClient } from '../../lib/api';
 import {
   signInWithGoogle,
-  registerWithEmailPassword,
-  signInWithEmailPassword,
-  sendFirebasePasswordReset,
-  getFirebaseErrorCode,
-  isFirebaseEmailPasswordDisabledError,
   formatFirebaseAuthError,
 } from '../../lib/firebase';
 import {
@@ -36,6 +31,20 @@ interface LoginPageProps {
   onUnlockExisting?: () => void;
 }
 
+function formatAmbientClock(now: Date): { time: string; date: string } {
+  const time = now.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const date = now.toLocaleDateString([], {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+  return { time, date };
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({
   onSuccess,
   lockedUser,
@@ -46,6 +55,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [clock, setClock] = useState(() => formatAmbientClock(new Date()));
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setClock(formatAmbientClock(new Date()));
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Forgot / Reset state
   const [forgotStep, setForgotStep] = useState<1 | 2>(1);
@@ -75,9 +92,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const syncedUser = await syncFirebaseUserToBackend(fbUser);
       onSuccess(syncedUser);
     } catch (err: unknown) {
-      const code = getFirebaseErrorCode(err);
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setError(code ? formatFirebaseAuthError(err) : err instanceof Error ? err.message : 'Google sign-in failed.');
+      const friendly = formatFirebaseAuthError(err);
+      if (friendly) {
+        setError(friendly);
       }
     } finally {
       setGoogleLoading(false);
@@ -108,32 +125,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           throw new Error('Please enter your registered email address and password.');
         }
 
-        // 1. Try Firebase Cloud Email/Password sign-in first for cross-session persistence
-        let loggedInViaFirebase = false;
-        try {
-          const fbUser = await signInWithEmailPassword(targetEmail, targetPass);
-          const syncedUser = await syncFirebaseUserToBackend(fbUser, targetPass);
-          loggedInViaFirebase = true;
-          onSuccess(syncedUser);
-        } catch (fbErr: unknown) {
-          const code = getFirebaseErrorCode(fbErr);
-          const shouldFallbackToLocalDb =
-            isFirebaseEmailPasswordDisabledError(fbErr) ||
-            code === 'auth/user-not-found' ||
-            code === 'auth/invalid-credential' ||
-            code === 'auth/wrong-password' ||
-            code === 'auth/network-request-failed';
-          if (!shouldFallbackToLocalDb) {
-            throw fbErr;
-          }
-        }
-
-        // 2. Fallback to backend SQLite authentication
-        if (!loggedInViaFirebase) {
-          const res = await ApiClient.login(targetEmail, targetPass);
-          saveLastEmail(targetEmail);
-          onSuccess(res.user);
-        }
+        const res = await ApiClient.login(targetEmail, targetPass);
+        saveLastEmail(targetEmail);
+        onSuccess(res.user);
       } else if (mode === 'register') {
         const cleanName = fullName.trim();
         if (!cleanName) {
@@ -146,45 +140,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           throw new Error('Password must be at least 6 characters long.');
         }
 
-        // 1. Try registering in Firebase Cloud Auth first so credentials persist permanently
-        let registeredViaFirebase = false;
-        try {
-          const fbUser = await registerWithEmailPassword(targetEmail, password, cleanName);
-          const syncedUser = await syncFirebaseUserToBackend(fbUser, password, cleanName);
-          registeredViaFirebase = true;
-          onSuccess(syncedUser);
-        } catch (fbErr: unknown) {
-          const code = getFirebaseErrorCode(fbErr);
-          if (code === 'auth/email-already-in-use') {
-            throw new Error('An account with this email already exists. Please switch to Sign In.');
-          }
-          if (code === 'auth/weak-password') {
-            throw new Error('Password must be at least 6 characters long.');
-          }
-          if (!isFirebaseEmailPasswordDisabledError(fbErr) && code !== 'auth/network-request-failed') {
-            throw fbErr;
-          }
-        }
-
-        // 2. Graceful fallback to backend SQLite when Email/Password provider is not yet enabled in Firebase Console
-        if (!registeredViaFirebase) {
-          await ApiClient.register({
-            email: targetEmail,
-            password,
-            full_name: cleanName,
-            role: 'patient',
-          });
-          const res = await ApiClient.login(targetEmail, password);
-          saveLastEmail(targetEmail);
-          onSuccess(res.user);
-        }
+        await ApiClient.register({
+          email: targetEmail,
+          password,
+          full_name: cleanName,
+          role: 'patient',
+        });
+        const res = await ApiClient.login(targetEmail, password);
+        saveLastEmail(targetEmail);
+        onSuccess(res.user);
       } else if (mode === 'forgot') {
         if (forgotStep === 1) {
           if (!targetEmail) {
             throw new Error('Please enter your registered email address.');
           }
-          // Send Firebase reset email if enabled (non-blocking) alongside backend request
-          void sendFirebasePasswordReset(targetEmail).catch(() => {});
           const res = await ApiClient.forgotPassword(targetEmail);
           setSuccessMessage(res.message);
           if (res.recovery_token) {
@@ -205,8 +174,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
       }
     } catch (err: unknown) {
-      const code = getFirebaseErrorCode(err);
-      const msg = code ? formatFirebaseAuthError(err) : err instanceof Error ? err.message : 'Authentication request failed.';
+      const msg = err instanceof Error ? err.message : 'Authentication request failed.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -214,368 +182,461 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-center items-center overflow-x-hidden bg-[#020712] select-none px-4 py-6">
-      {/* Original Cinematic Live Medical Wallpaper (Lock Screen Only) */}
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#0A0A0B] text-white select-none flex items-center justify-center">
+      {/* Single Signature Studio-Lit Live Lock Screen Wallpaper */}
       <DnaMedicalBackground />
 
-      {/* Subtle center focus vignette preserving glowing wallpaper sculptures on both sides */}
-      <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_55%_65%_at_50%_52%,rgba(2,9,20,0.48)_0%,rgba(2,9,20,0.16)_58%,rgba(1,5,12,0.52)_100%)]" />
-
-      {/* Session Resume Chip when locked from an authenticated session */}
+      {/* Session Resume Control when locked from an authenticated session */}
       {lockedUser && onUnlockExisting && (
-        <div className="fixed top-4 right-4 sm:top-5 sm:right-6 z-20">
+        <div className="fixed top-6 right-6 z-30">
           <button
             type="button"
             onClick={onUnlockExisting}
-            className="px-4 py-2 rounded-xl bg-[#04111f]/95 hover:bg-[#071f33] border border-cyan-400/40 text-cyan-50 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+            className="px-4 py-2 rounded-full bg-[#141417]/92 hover:bg-[#1C1C21] border border-white/15 text-zinc-100 text-xs font-medium flex items-center gap-2 transition-all cursor-pointer shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
           >
-            <ShieldCheck className="w-4 h-4 text-cyan-300" />
-            <span>Resume · {lockedUser.full_name}</span>
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span className="whitespace-nowrap">Resume · {lockedUser.full_name}</span>
           </button>
         </div>
       )}
 
-      {/* Centered Brand Crest + Sleek Obsidian Glass Sign-In Card */}
-      <main className="relative z-10 w-full max-w-[420px] flex flex-col items-center">
-        {/* Circular Medical Crest */}
-        <div className="relative mb-3.5">
-          <div className="absolute -inset-2.5 rounded-full border border-cyan-300/25 pointer-events-none" />
-          <div className="relative w-[84px] h-[84px] rounded-full overflow-hidden flex items-center justify-center border-[2.5px] border-cyan-300/90 bg-gradient-to-br from-white via-[#dafbf8] to-[#98f0ea] shadow-[0_0_38px_rgba(34,211,238,0.55)]">
-            <img
-              src={logoImg}
-              alt="LabLens Crest"
-              className="w-full h-full object-cover scale-105"
-            />
-          </div>
-          <div className="absolute -bottom-1 -right-1.5 px-2.5 py-0.5 rounded-full bg-[#04111f] border border-cyan-300/80 shadow-md flex items-center justify-center">
-            <span className="text-[10px] font-extrabold tracking-widest text-cyan-200 font-mono">
-              AI
-            </span>
-          </div>
-        </div>
-
-        {/* Display Wordmark */}
-        <h1 className="text-center text-[2.25rem] sm:text-[2.5rem] font-extrabold tracking-[-0.03em] leading-none text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.8)]">
-          LabLens
-          <span className="text-[#38f2e6] ml-1.5 drop-shadow-[0_0_18px_rgba(56,242,230,0.5)]">AI</span>
-        </h1>
-
-        <p className="mt-2 mb-6 text-center text-[10.5px] font-mono font-bold uppercase tracking-[0.22em] text-cyan-200/85 drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
-          PERSONAL LAB INTELLIGENCE · VERIFIED REPORT VAULT
-        </p>
-
-        {/* Sleek Dark Obsidian-Glass Sign-In Card */}
-        <div className="relative w-full rounded-2xl bg-[#040f1c]/90 border border-cyan-400/25 shadow-[0_28px_80px_rgba(0,0,0,0.82),0_0_40px_rgba(34,211,238,0.12)] overflow-hidden">
-          <div className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-300/85 to-transparent" />
-
-          {/* Clean Mode Tabs */}
-          {mode !== 'forgot' && (
-            <div className="grid grid-cols-2 border-b border-cyan-400/15 bg-[#051526]/70">
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className={`py-3 text-xs font-bold tracking-wider uppercase transition-all cursor-pointer border-b-2 ${
-                  mode === 'login'
-                    ? 'text-white border-cyan-300 bg-cyan-400/10'
-                    : 'text-slate-400 border-transparent hover:text-cyan-100'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className={`py-3 text-xs font-bold tracking-wider uppercase transition-all cursor-pointer border-b-2 ${
-                  mode === 'register'
-                    ? 'text-white border-cyan-300 bg-cyan-400/10'
-                    : 'text-slate-400 border-transparent hover:text-cyan-100'
-                }`}
-              >
-                Create Account
-              </button>
+      {/* Asymmetric Architectural Lock Screen Stage */}
+      <div className="relative z-10 w-full max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-8 lg:py-10 min-h-screen flex flex-col lg:grid lg:grid-cols-12 lg:gap-10 items-center">
+        {/* Left Editorial Lock Showcase (Desktop) */}
+        <section
+          aria-label="LabLens Lock Screen"
+          className="hidden lg:flex lg:col-span-7 flex-col justify-between self-stretch py-6 pr-8 pointer-events-none"
+        >
+          {/* Minimalist Brand Header */}
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-full overflow-hidden border border-white/20 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.45)] shrink-0">
+              <img
+                src={logoImg}
+                alt="LabLens Crest"
+                className="w-full h-full object-cover scale-105"
+              />
             </div>
-          )}
+            <div className="flex items-center gap-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-lg font-semibold tracking-[-0.02em] text-white">
+                  LabLens
+                </span>
+                <span className="text-xs font-medium text-zinc-400">
+                  Clinical
+                </span>
+              </div>
+              <span
+                aria-hidden="true"
+                className="w-4 h-4 rounded bg-emerald-500/12 border border-emerald-400/25 flex items-center justify-center"
+              >
+                <svg className="w-2.5 h-2.5 text-emerald-400" viewBox="0 0 12 12" fill="currentColor">
+                  <rect x="4.75" y="1.5" width="2.5" height="9" rx="0.6" />
+                  <rect x="1.5" y="4.75" width="9" height="2.5" rx="0.6" />
+                </svg>
+              </span>
+            </div>
+          </div>
 
-          <div className="p-6 sm:p-7">
-            {mode === 'forgot' && (
-              <div className="mb-4">
-                <h2 className="text-base font-bold text-white">Account Recovery</h2>
-                <p className="text-xs text-teal-100/75 mt-0.5">
-                  {forgotStep === 1
-                    ? 'Enter your registered email to receive recovery instructions (or enter an issued reset token).'
-                    : 'Enter your issued recovery token and set your new password.'}
+          {/* Lower Editorial Lock Clock & Statement (Leaves Sculpture Open Above) */}
+          <div className="max-w-lg space-y-6 pb-2">
+            <div>
+              <div
+                data-testid="lockscreen-clock"
+                className="text-[5rem] font-light tracking-[-0.045em] leading-none text-white/95 tabular-nums drop-shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+              >
+                {clock.time}
+              </div>
+              <div className="mt-2.5 text-sm font-medium text-zinc-300/85 tracking-[0.015em]">
+                {clock.date}
+              </div>
+            </div>
+
+            {/* Subtle clinical ECG pulse hairline divider */}
+            <div className="flex items-center gap-2" aria-hidden="true">
+              <svg
+                className="w-28 h-5 text-emerald-400/75"
+                viewBox="0 0 112 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <defs>
+                  <linearGradient id="lockEcgFade" x1="0" y1="0" x2="112" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="rgba(52,211,153,0.75)" />
+                    <stop offset="60%" stopColor="rgba(52,211,153,0.45)" />
+                    <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M0 11 H24 L29 11 L33 4 L38 17 L43 8 L47 11 H112"
+                  stroke="url(#lockEcgFade)"
+                  strokeWidth="1.35"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+
+            <div>
+              <h1 className="text-[2.1rem] xl:text-[2.35rem] font-semibold tracking-[-0.03em] leading-[1.15] text-white">
+                Your laboratory data,
+                <span className="block text-zinc-300/85 font-normal">
+                  rendered with clarity.
+                </span>
+              </h1>
+              <p className="mt-4 text-xs font-medium text-zinc-400 tracking-[0.01em] flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span>Verified Reference Intervals</span>
+                <span className="text-zinc-600" aria-hidden="true">·</span>
+                <span>Longitudinal Biomarker Trends</span>
+                <span className="text-zinc-600" aria-hidden="true">·</span>
+                <span>Private Cloud Vault</span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Architectural Carbon Access Surface */}
+        <main className="w-full max-w-[424px] lg:col-span-5 lg:ml-auto my-auto flex flex-col items-center lg:items-stretch">
+          {/* Compact Mobile/Tablet Brand & Clock Lockup */}
+          <div className="flex lg:hidden flex-col items-center text-center mb-6">
+            <div className="text-4xl font-light tracking-[-0.04em] text-white/95 tabular-nums">
+              {clock.time}
+            </div>
+            <div className="text-[11px] font-medium text-zinc-400 mt-0.5 mb-4">
+              {clock.date}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-white/20 bg-white/95 shadow-lg">
+                <img
+                  src={logoImg}
+                  alt="LabLens Crest"
+                  className="w-full h-full object-cover scale-105"
+                />
+              </div>
+              <span className="text-xl font-semibold tracking-[-0.02em] text-white">
+                LabLens
+              </span>
+            </div>
+          </div>
+
+          {/* Sculpted Matte Carbon Access Card */}
+          <div className="relative w-full rounded-[24px] bg-[#121215]/[0.92] backdrop-blur-xl border border-white/[0.10] shadow-[0_32px_90px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden">
+            {/* Subtle monochrome top rim highlight */}
+            <div className="absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+
+            <div className="p-6 sm:p-8">
+              {/* Calm Editorial Access Heading */}
+              <div className="mb-6">
+                <h2 className="text-xl font-semibold tracking-[-0.02em] text-white">
+                  {mode === 'login'
+                    ? 'Unlock your vault'
+                    : mode === 'register'
+                    ? 'Create your account'
+                    : 'Account recovery'}
+                </h2>
+                <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                  {mode === 'login'
+                    ? 'Sign in to access your verified laboratory reports and trends.'
+                    : mode === 'register'
+                    ? 'Set up your private clinical archive and health tracking workspace.'
+                    : forgotStep === 1
+                    ? 'Enter your registered email to generate a recovery token.'
+                    : 'Enter your recovery token and choose a new password.'}
                 </p>
-                {forgotStep === 1 && (
+              </div>
+
+              {/* Clean Segmented Mode Switcher */}
+              {mode !== 'forgot' && (
+                <div
+                  role="tablist"
+                  aria-label="Account access mode"
+                  className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-white/[0.04] border border-white/[0.07]"
+                >
                   <button
                     type="button"
-                    onClick={() => setForgotStep(2)}
-                    className="mt-1.5 text-[11px] font-semibold text-[#7bf7ec] hover:underline cursor-pointer"
+                    role="tab"
+                    aria-selected={mode === 'login'}
+                    onClick={() => switchMode('login')}
+                    className={`py-2 text-xs font-medium rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                      mode === 'login'
+                        ? 'bg-white/[0.12] text-white shadow-[0_2px_10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
                   >
-                    Already have a recovery token? Enter it here
+                    Sign In
                   </button>
-                )}
-              </div>
-            )}
-
-            {error && (
-              <div
-                role="alert"
-                className="mb-4 p-3 rounded-xl bg-rose-500/18 border border-rose-300/40 flex items-start gap-2.5"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
-                <span className="text-rose-100 text-xs leading-relaxed">{error}</span>
-              </div>
-            )}
-
-            {successMessage && (
-              <div
-                role="status"
-                className="mb-4 p-3 rounded-xl bg-emerald-400/18 border border-emerald-300/40 flex items-start gap-2.5"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
-                <span className="text-emerald-100 text-xs leading-relaxed">{successMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} autoComplete="on" className="space-y-4">
-              {mode === 'register' && (
-                <div>
-                  <label
-                    htmlFor="full-name"
-                    className="block text-[11px] font-bold uppercase tracking-[0.12em] text-teal-50 mb-1.5"
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'register'}
+                    onClick={() => switchMode('register')}
+                    className={`py-2 text-xs font-medium rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                      mode === 'register'
+                        ? 'bg-white/[0.12] text-white shadow-[0_2px_10px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
                   >
-                    FULL NAME
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-teal-200/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="full-name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Aarav Sharma"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#062d38] border border-[#2a6f7a] text-white text-sm placeholder:text-teal-200/45 focus:outline-none focus:border-[#7bf7ec] focus:ring-1 focus:ring-[#7bf7ec]/40 transition-all"
-                    />
-                  </div>
+                    Create Account
+                  </button>
                 </div>
               )}
 
-              {!(mode === 'forgot' && forgotStep === 2) && (
-                <div>
-                  <label
-                    htmlFor="auth-email"
-                    className="block text-[11px] font-bold uppercase tracking-[0.12em] text-teal-50 mb-1.5"
-                  >
-                    EMAIL ADDRESS
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-teal-200/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="auth-email"
-                      name="email"
-                      type="email"
-                      autoComplete={mode === 'register' ? 'email' : 'username'}
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#062d38] border border-[#2a6f7a] text-white text-sm placeholder:text-teal-200/45 focus:outline-none focus:border-[#7bf7ec] focus:ring-1 focus:ring-[#7bf7ec]/40 transition-all"
-                    />
-                  </div>
+              {error && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 rounded-xl bg-rose-500/12 border border-rose-400/30 flex items-start gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
+                  <span className="text-rose-100 text-xs leading-relaxed">{error}</span>
                 </div>
               )}
 
-              {mode !== 'forgot' && (
-                <div>
-                  <div className="flex justify-between items-center mb-1.5">
+              {successMessage && (
+                <div
+                  role="status"
+                  className="mb-4 p-3 rounded-xl bg-emerald-500/12 border border-emerald-400/30 flex items-start gap-2.5"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-300" />
+                  <span className="text-emerald-100 text-xs leading-relaxed">{successMessage}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} autoComplete="on" className="space-y-4">
+                {mode === 'register' && (
+                  <div>
                     <label
-                      htmlFor="auth-password"
-                      className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-50"
+                      htmlFor="full-name"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
                     >
-                      PASSWORD
+                      Full name
                     </label>
-                    {mode === 'login' && (
+                    <div className="relative">
+                      <User className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="full-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Aarav Sharma"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.06] border border-white/[0.10] text-white text-sm placeholder:text-zinc-500 focus:outline-none focus:bg-white/[0.07] focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15 transition-all"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {!(mode === 'forgot' && forgotStep === 2) && (
+                  <div>
+                    <label
+                      htmlFor="auth-email"
+                      className="block text-xs font-medium text-zinc-300 mb-1.5"
+                    >
+                      Email address
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="auth-email"
+                        name="email"
+                        type="email"
+                        autoComplete={mode === 'register' ? 'email' : 'username'}
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.06] border border-white/[0.10] text-white text-sm placeholder:text-zinc-500 focus:outline-none focus:bg-white/[0.07] focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15 transition-all"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {mode !== 'forgot' && (
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label
+                        htmlFor="auth-password"
+                        className="text-xs font-medium text-zinc-300"
+                      >
+                        Password
+                      </label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => switchMode('forgot')}
+                          className="text-xs font-medium text-zinc-200/85 hover:text-white transition-colors cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="auth-password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                        required={!(lockedUser && onUnlockExisting)}
+                        minLength={mode === 'register' ? 6 : undefined}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.06] border border-white/[0.10] text-white text-sm placeholder:text-zinc-500 focus:outline-none focus:bg-white/[0.07] focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15 transition-all"
+                      />
                       <button
                         type="button"
-                        onClick={() => switchMode('forgot')}
-                        className="text-[11px] font-medium text-teal-200 hover:text-white transition-colors cursor-pointer"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white transition-colors cursor-pointer p-1"
                       >
-                        Forgot?
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
-                    )}
+                    </div>
                   </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-teal-200/75 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="auth-password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                      required={!(lockedUser && onUnlockExisting)}
-                      minLength={mode === 'register' ? 6 : undefined}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-[#062d38] border border-[#2a6f7a] text-white text-sm placeholder:text-teal-200/45 focus:outline-none focus:border-[#7bf7ec] focus:ring-1 focus:ring-[#7bf7ec]/40 transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-teal-200/75 hover:text-white transition-colors cursor-pointer p-1"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {mode === 'forgot' && forgotStep === 2 && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="recovery-token"
-                      className="block text-[11px] font-bold uppercase tracking-[0.12em] text-teal-50 mb-1.5"
-                    >
-                      RECOVERY TOKEN
-                    </label>
-                    <input
-                      id="recovery-token"
-                      type="text"
-                      required
-                      value={recoveryToken}
-                      onChange={(e) => setRecoveryToken(e.target.value)}
-                      placeholder="Enter recovery token"
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#062d38] border border-[#2a6f7a] text-white text-sm focus:outline-none focus:border-[#7bf7ec]"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="new-password"
-                      className="block text-[11px] font-bold uppercase tracking-[0.12em] text-teal-50 mb-1.5"
-                    >
-                      NEW PASSWORD
-                    </label>
-                    <input
-                      id="new-password"
-                      name="new-password"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      minLength={6}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="New password (min 6 characters)"
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#062d38] border border-[#2a6f7a] text-white text-sm focus:outline-none focus:border-[#7bf7ec]"
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* Primary Aqua-Teal Sign In CTA */}
-              <button
-                type="submit"
-                disabled={loading || googleLoading}
-                className="w-full py-3 px-6 rounded-xl font-extrabold text-sm tracking-[0.12em] uppercase text-[#022028] bg-gradient-to-r from-[#4ae2d8] via-[#75f4ea] to-[#34c9c3] hover:brightness-105 hover:-translate-y-[1px] active:translate-y-0 shadow-[0_8px_26px_rgba(74,226,216,0.32)] flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer disabled:opacity-60"
-              >
-                {loading ? (
-                  <span className="inline-block w-4 h-4 border-2 border-[#022028] border-t-transparent rounded-full animate-spin" />
-                ) : (
+                {mode === 'forgot' && forgotStep === 2 && (
                   <>
-                    <span>
-                      {mode === 'login'
-                        ? 'SIGN IN'
-                        : mode === 'register'
-                        ? 'CREATE ACCOUNT'
-                        : forgotStep === 1
-                        ? 'RECOVER ACCOUNT'
-                        : 'UPDATE PASSWORD'}
-                    </span>
-                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                    <div>
+                      <label
+                        htmlFor="recovery-token"
+                        className="block text-xs font-medium text-zinc-300 mb-1.5"
+                      >
+                        Recovery token
+                      </label>
+                      <input
+                        id="recovery-token"
+                        type="text"
+                        required
+                        value={recoveryToken}
+                        onChange={(e) => setRecoveryToken(e.target.value)}
+                        placeholder="Enter recovery token"
+                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.10] text-white text-sm focus:outline-none focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="new-password"
+                        className="block text-xs font-medium text-zinc-300 mb-1.5"
+                      >
+                        New password
+                      </label>
+                      <input
+                        id="new-password"
+                        name="new-password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        minLength={6}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="New password (min 6 characters)"
+                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.10] text-white text-sm focus:outline-none focus:border-emerald-400/50 focus:ring-2 focus:ring-emerald-400/15"
+                      />
+                    </div>
                   </>
                 )}
-              </button>
-            </form>
 
-            {mode !== 'forgot' && (
-              <div className="mt-4">
-                <div className="relative flex items-center justify-center my-3">
-                  <div className="w-full border-t border-teal-200/18" />
-                  <span className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-teal-200/70 bg-[#042129] shrink-0">
-                    or cloud sync
-                  </span>
-                  <div className="w-full border-t border-teal-200/18" />
-                </div>
-
+                {/* Primary Executive White-on-Obsidian CTA */}
                 <button
-                  type="button"
-                  data-testid="google-signin-btn"
-                  disabled={googleLoading || loading}
-                  onClick={handleGoogleSignIn}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-teal-50 text-[#07262e] text-xs font-bold flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                  type="submit"
+                  disabled={loading || googleLoading}
+                  className="w-full mt-1 py-2.5 px-5 rounded-xl font-semibold text-sm text-zinc-950 bg-white hover:bg-white active:scale-[0.99] shadow-[0_10px_28px_rgba(0,0,0,0.4)] flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer disabled:opacity-60"
                 >
-                  {googleLoading ? (
-                    <span className="inline-block w-4 h-4 border-2 border-[#07262e] border-t-transparent rounded-full animate-spin" />
+                  {loading ? (
+                    <span className="inline-block w-4 h-4 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                      />
-                    </svg>
+                    <>
+                      <span>
+                        {mode === 'login'
+                          ? 'Sign In'
+                          : mode === 'register'
+                          ? 'Create Account'
+                          : forgotStep === 1
+                          ? 'Generate Recovery Token'
+                          : 'Update Password'}
+                      </span>
+                      <ArrowRight className="w-4 h-4 stroke-[2]" />
+                    </>
                   )}
-                  <span>{googleLoading ? 'Connecting Google Account…' : 'Continue with Google'}</span>
                 </button>
-                <p className="mt-2.5 text-center text-[11px] text-teal-100/65 leading-relaxed">
-                  Use Continue with Google for instant cloud persistence across sessions, or sign in with your saved email &amp; password.
-                </p>
-              </div>
-            )}
+              </form>
 
-            {/* Bottom Account Link */}
-            <div className="mt-5 pt-4 border-t border-teal-200/16 text-center text-xs text-teal-100/75">
-              {mode === 'login' ? (
-                <p>
-                  Need an account?{' '}
+              {mode !== 'forgot' && (
+                <div className="mt-5">
+                  <div className="flex items-center gap-3 my-4">
+                    <div className="h-px flex-1 bg-white/[0.08]" />
+                    <span className="text-[11px] font-medium text-zinc-500 whitespace-nowrap">
+                      or continue with
+                    </span>
+                    <div className="h-px flex-1 bg-white/[0.08]" />
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => switchMode('register')}
-                    className="font-bold text-[#7bf7ec] hover:text-white transition-colors cursor-pointer ml-1"
+                    data-testid="google-signin-btn"
+                    disabled={googleLoading || loading}
+                    onClick={handleGoogleSignIn}
+                    className="w-full py-2.5 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.11] text-white text-xs font-medium flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-60"
                   >
-                    Register here
+                    {googleLoading ? (
+                      <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                        />
+                      </svg>
+                    )}
+                    <span>{googleLoading ? 'Connecting Google Account…' : 'Continue with Google'}</span>
                   </button>
-                </p>
-              ) : (
-                <p>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className="font-bold text-[#7bf7ec] hover:text-white transition-colors cursor-pointer ml-1"
-                  >
-                    Sign in here
-                  </button>
-                </p>
+                </div>
               )}
+
+              {/* Bottom Account Toggle */}
+              <div className="mt-6 pt-4 border-t border-white/[0.07] text-center text-xs text-zinc-400">
+                {mode === 'login' ? (
+                  <p>
+                    New to LabLens?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('register')}
+                      className="font-medium text-white hover:text-white transition-colors cursor-pointer ml-1"
+                    >
+                      Create an account
+                    </button>
+                  </p>
+                ) : (
+                  <p>
+                    Already have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className="font-medium text-white hover:text-white transition-colors cursor-pointer ml-1"
+                    >
+                      Sign in
+                    </button>
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 };

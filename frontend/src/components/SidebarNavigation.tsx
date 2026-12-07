@@ -3,7 +3,7 @@ import {
   LayoutDashboard,
   UploadCloud,
   Activity,
-  Sparkles,
+  MessageSquare,
   Compass,
   MapPin,
   HelpCircle,
@@ -11,7 +11,6 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronRight,
 } from 'lucide-react';
 import { User as UserType } from '../types';
 import logoImg from '../assets/lablens_logo.png';
@@ -31,7 +30,6 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Patient-only 5 primary navigation sections
   const mainNavItems = [
     {
       id: 'dashboard',
@@ -54,7 +52,7 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
     {
       id: 'chat',
       label: 'Ask LabLens',
-      icon: Sparkles,
+      icon: MessageSquare,
       activeMatches: ['chat', 'knowledge'],
     },
     {
@@ -92,141 +90,138 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
       <button
         type="button"
         onClick={() => handleSelectTab(id)}
-        className={`relative w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 group cursor-pointer ${
+        className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 group cursor-pointer ${
           isActive
-            ? 'bg-gradient-to-r from-[#0F6A57] to-[#0C5546] text-white shadow-[0_6px_18px_rgba(15,106,87,0.34)] border border-teal-400/20'
-            : 'text-[#C6DDD4] hover:text-white hover:bg-white/6 border border-transparent'
+            ? 'bg-white/[0.08] text-white'
+            : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
         }`}
       >
-        <div className="flex items-center gap-3">
-          <Icon
-            className={`w-4 h-4 shrink-0 transition-colors ${
-              isActive ? 'text-teal-200' : 'text-[#84B3A3] group-hover:text-white'
-            }`}
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1/2 -translate-y-1/2 w-[2.5px] h-4 rounded-r-full bg-emerald-400/85"
           />
-          <span className="truncate whitespace-nowrap">{label}</span>
-        </div>
-
-        {isActive && <ChevronRight className="w-3.5 h-3.5 text-teal-200 shrink-0" />}
+        )}
+        <Icon
+          className={`w-4 h-4 shrink-0 transition-colors ${
+            isActive ? 'text-emerald-300' : 'text-zinc-500 group-hover:text-zinc-300'
+          }`}
+        />
+        <span className="truncate whitespace-nowrap">{label}</span>
       </button>
     );
   };
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#071A17] via-[#0A211D] to-[#061412] text-white select-none">
-      {/* Branding Header with Live Medical ECG Accent */}
-      <div className="p-4 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-teal-400/50 shadow-[0_0_16px_rgba(45,212,191,0.22)] flex items-center justify-center bg-white shrink-0">
+    <div className="flex flex-col h-full bg-[#0F0F11] text-zinc-100 select-none">
+      {/* Crisp Minimal Clinical Brand Header */}
+      <div className="h-14 px-4 border-b border-white/[0.07] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-full overflow-hidden border border-white/15 bg-white flex items-center justify-center shrink-0">
             <img
               src={logoImg}
-              alt="LabLens Logo"
-              className="w-full h-full object-cover"
+              alt="LabLens"
+              className="w-full h-full object-cover scale-105"
             />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-extrabold text-base tracking-tight text-white">LabLens</span>
-              <span className="text-[11px] text-teal-300 font-mono font-bold">AI</span>
-            </div>
-            <span className="text-[11px] text-[#9AC2B5] block truncate">
-              Personal Health Companion
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="font-semibold text-[15px] tracking-[-0.02em] text-white whitespace-nowrap">
+              LabLens
             </span>
+            <span className="text-[11px] font-medium text-zinc-500">Clinical</span>
           </div>
         </div>
-
-        {/* Live Clinical ECG Waveform Signature */}
-        <div className="mt-3.5 h-7 w-full overflow-hidden rounded-xl bg-[#051210] border border-teal-400/18 px-2 flex items-center shadow-inner">
-          <svg
-            viewBox="0 0 220 24"
-            className="w-full h-5"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 12 L42 12 L52 12 L58 6 L64 19 L72 3 L78 16 L84 12 L134 12 L144 12 L150 7 L156 18 L164 4 L170 15 L176 12 L220 12"
-              stroke="rgba(45, 212, 191, 0.22)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M0 12 L42 12 L52 12 L58 6 L64 19 L72 3 L78 16 L84 12 L134 12 L144 12 L150 7 L156 18 L164 4 L170 15 L176 12 L220 12"
-              stroke="#2DD4BF"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray="48 200"
-              className="ecg-trace-line"
-            />
+        {/* Understated surgical cross emblem */}
+        <span
+          aria-hidden="true"
+          className="w-5 h-5 rounded-md bg-emerald-500/10 border border-emerald-400/20 flex items-center justify-center shrink-0"
+        >
+          <svg className="w-2.5 h-2.5 text-emerald-400" viewBox="0 0 12 12" fill="currentColor">
+            <rect x="4.75" y="1.5" width="2.5" height="9" rx="0.6" />
+            <rect x="1.5" y="4.75" width="9" height="2.5" rx="0.6" />
           </svg>
-        </div>
+        </span>
       </div>
 
-      {/* Main 5 Patient Navigation Items */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar">
-        <div className="px-2.5 mb-2">
-          <span className="text-[11px] font-medium text-[#7FA89B]">
-            Patient Workspace
-          </span>
+      {/* Primary Workspace Navigation */}
+      <nav aria-label="Primary navigation" className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto no-scrollbar">
+        <div className="px-3 pb-2 text-[11px] font-medium text-zinc-500">
+          Workspace
         </div>
         {mainNavItems.map((item) => (
           <NavItem key={item.id} {...item} />
         ))}
-      </nav>
 
-      {/* Bottom Area: Support, Account Settings, Patient Profile & Sign Out */}
-      <div className="p-3 border-t border-white/10 bg-[#081715]/80 space-y-1">
-        <button
-          type="button"
-          onClick={() => handleSelectTab('help')}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-            currentTab === 'help'
-              ? 'bg-[#0F5C4D] text-white'
-              : 'text-[#B4D1C6] hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <HelpCircle className="w-4 h-4 text-[#84B3A3]" />
-          <span>Help & Safety</span>
-        </button>
-
+        <div className="pt-5 pb-2 px-3 text-[11px] font-medium text-zinc-500">
+          Preferences
+        </div>
         <button
           type="button"
           onClick={() => handleSelectTab('settings')}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+          className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
             currentTab === 'settings'
-              ? 'bg-[#0F5C4D] text-white'
-              : 'text-[#B4D1C6] hover:text-white hover:bg-white/5'
+              ? 'bg-white/[0.08] text-white'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
           }`}
         >
-          <Settings className="w-4 h-4 text-[#84B3A3]" />
-          <span>Account & Privacy</span>
+          {currentTab === 'settings' && (
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-1/2 -translate-y-1/2 w-[2.5px] h-4 rounded-r-full bg-emerald-400/85"
+            />
+          )}
+          <Settings className={`w-4 h-4 shrink-0 ${currentTab === 'settings' ? 'text-emerald-300' : 'text-zinc-500'}`} />
+          <span className="truncate whitespace-nowrap">Account &amp; Privacy</span>
         </button>
 
-        {/* Patient Profile Card */}
-        {currentUser && (
-          <div className="mt-2 p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#0F5C4D] border border-teal-400/40 flex items-center justify-center text-white font-bold text-xs shrink-0">
-              {currentUser.full_name?.charAt(0).toUpperCase() || 'P'}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">{currentUser.full_name}</div>
-              <div className="text-[11px] text-[#8EB8AA] truncate">
-                Personal Health Account
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Sign Out Button */}
         <button
           type="button"
-          onClick={onLogout}
-          className="w-full mt-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:text-rose-200 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          onClick={() => handleSelectTab('help')}
+          className={`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+            currentTab === 'help'
+              ? 'bg-white/[0.08] text-white'
+              : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+          }`}
         >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
+          {currentTab === 'help' && (
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-1/2 -translate-y-1/2 w-[2.5px] h-4 rounded-r-full bg-emerald-400/85"
+            />
+          )}
+          <HelpCircle className={`w-4 h-4 shrink-0 ${currentTab === 'help' ? 'text-emerald-300' : 'text-zinc-500'}`} />
+          <span className="truncate whitespace-nowrap">Help &amp; Safety</span>
         </button>
+      </nav>
+
+      {/* Clean Footer Account Strip */}
+      <div className="p-3 border-t border-white/[0.07]">
+        {currentUser && (
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-white/[0.07] border border-white/[0.11] flex items-center justify-center text-zinc-100 font-semibold text-xs shrink-0">
+                {currentUser.full_name?.charAt(0).toUpperCase() || 'P'}
+              </div>
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium text-zinc-100 truncate leading-tight">
+                  {currentUser.full_name}
+                </div>
+                <div className="text-[11px] text-zinc-500 truncate leading-tight mt-0.5">
+                  {currentUser.email}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="p-1.5 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -234,17 +229,17 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   return (
     <>
       {/* Mobile Top Header Bar */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-[#0C1F1C] border-b border-white/10 z-40 sticky top-0">
+      <div className="lg:hidden flex items-center justify-between px-4 h-14 bg-[#0F0F11] border-b border-white/[0.07] z-40 sticky top-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full overflow-hidden border border-teal-400/40 bg-white">
-            <img src={logoImg} alt="LabLens" className="w-full h-full object-cover" />
+          <div className="w-7 h-7 rounded-full overflow-hidden border border-white/15 bg-white">
+            <img src={logoImg} alt="LabLens" className="w-full h-full object-cover scale-105" />
           </div>
-          <span className="font-bold text-base text-white">LabLens AI</span>
+          <span className="font-semibold text-[15px] tracking-tight text-white">LabLens</span>
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-lg text-[#C6DDD4] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="p-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           aria-label="Toggle navigation"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -255,20 +250,20 @@ export const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
         />
       )}
 
-      {/* Sidebar Container */}
+      {/* Sidebar Rail */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#0C1F1C] border-r border-teal-900/50 flex flex-col transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#0F0F11] border-r border-white/[0.07] flex flex-col transition-transform duration-200 ease-out lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden absolute top-4 right-4 p-1.5 text-[#C6DDD4] hover:text-white hover:bg-white/10 rounded-lg transition-colors z-10 cursor-pointer"
+          className="lg:hidden absolute top-3.5 right-3.5 p-1.5 text-zinc-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors z-10 cursor-pointer"
           aria-label="Close sidebar"
         >
           <X className="w-4 h-4" />

@@ -1,3 +1,4 @@
+from typing import List, Optional
 from fastapi import APIRouter, Query
 from app.services.knowledge.service import MedicalKnowledgeService
 

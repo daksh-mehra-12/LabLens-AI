@@ -44,6 +44,73 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: VitalReadingDoc
+    function isValidVitalReading(data) {
+      return data.keys().hasAll([
+          'userId', 'metric', 'date', 'weightKg',
+          'systolic', 'diastolic', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'metric', 'date', 'weightKg',
+          'systolic', 'diastolic', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.metric is string && data.metric in ['weight', 'blood_pressure']
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 500
+        && data.systolic is number && data.systolic >= 0 && data.systolic <= 350
+        && data.diastolic is number && data.diastolic >= 0 && data.diastolic <= 250
+        && data.note is string && data.note.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CloudReportSummary
+    function isValidCloudReport(data) {
+      return data.keys().hasAll([
+          'userId', 'reportId', 'fileName', 'labName', 'reportDate',
+          'totalParams', 'abnormalCount', 'summaryText', 'parameters',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'reportId', 'fileName', 'labName', 'reportDate',
+          'totalParams', 'abnormalCount', 'summaryText', 'parameters',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.reportId is string && data.reportId.size() >= 1 && data.reportId.size() <= 128
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.labName is string && data.labName.size() <= 160
+        && data.reportDate is string && data.reportDate.size() <= 40
+        && data.totalParams is number && data.totalParams >= 0 && data.totalParams <= 500
+        && data.abnormalCount is number && data.abnormalCount >= 0 && data.abnormalCount <= 500
+        && data.summaryText is string && data.summaryText.size() <= 1000
+        && data.parameters is list && data.parameters.size() <= 100
+        && (data.parameters.size() == 0 || data.parameters[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: HealthReminderDoc
+    function isValidHealthReminder(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'reminderType', 'dueDate',
+          'notes', 'isCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'reminderType', 'dueDate',
+          'notes', 'isCompleted', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.reminderType is string && data.reminderType in ['follow_up_test', 'medication_refill', 'routine_checkup', 'fasting_prep', 'doctor_appointment']
+        && data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 40
+        && data.notes is string && data.notes.size() <= 300
+        && data.isCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Validation Blueprint: BaselineAlertAck
     function isValidBaselineAlert(data) {
       return data.keys().hasAll([
@@ -111,6 +178,67 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
     }
 
+    // Owner-scoped 30-day blood pressure & weight readings
+    match /vitalReadings/{readingId} {
+      allow get: if isSignedIn() && isValidId(readingId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidVitalReading(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(readingId)
+        && isValidVitalReading(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['weightKg', 'systolic', 'diastolic', 'note', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(readingId) && existing().userId == request.auth.uid;
+    }
+
+    // Owner-scoped decoded laboratory report snapshots
+    match /cloudReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidCloudReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidCloudReport(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().reportId == existing().reportId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['labName', 'reportDate', 'totalParams', 'abnormalCount', 'summaryText', 'parameters', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(reportId) && existing().userId == request.auth.uid;
+    }
+
+    // Owner-scoped patient follow-up reminders
+    match /healthReminders/{reminderId} {
+      allow get: if isSignedIn() && isValidId(reminderId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidHealthReminder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reminderId)
+        && isValidHealthReminder(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'reminderType', 'dueDate', 'notes', 'isCompleted', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(reminderId) && existing().userId == request.auth.uid;
+    }
+
     // Owner-scoped longitudinal baseline deviation alerts
     match /baselineAlerts/{alertId} {
       allow get: if isSignedIn() && isValidId(alertId) && existing().userId == request.auth.uid;
@@ -122,8 +250,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedUser()
         && isValidId(alertId)
-        && existing().userId == request.auth.uid
         && isValidBaselineAlert(incoming())
+        && existing().userId == request.auth.uid
         && existing().status != 'acknowledged'
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
@@ -144,8 +272,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedUser()
         && isValidId(comparisonId)
-        && existing().userId == request.auth.uid
         && isValidSavedComparison(incoming())
+        && existing().userId == request.auth.uid
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time

@@ -1,53 +1,28 @@
-# Dependencies
 node_modules/
-frontend/node_modules/
-
-# Python environments & caches
 venv/
 .venv/
-backend/venv/
-backend/.venv/
 __pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.pytest_cache/
-backend/.pytest_cache/
-.coverage
-htmlcov/
-
-# Build & lint artifacts
 dist/
 build/
-frontend/dist/
-*.tsbuildinfo
-.eslintcache
-
-# Environment & secret configurations
 .env
 .env.*
 !.env.example
-frontend/.env
-frontend/.env.*
-firebase-applet-config.json
-
-# Local databases & runtime uploads
 *.db
-*.db-wal
-*.db-shm
-*.db-journal
 *.sqlite
 *.sqlite3
 uploads/
 private_uploads/
-backend/uploads/
-
-# Logs, OS, & IDE files
-*.log
-logs/
-tmp/
-temp/
 .antigravity-ide/
 .vscode/
-.DS_Store
-Thumbs.db
+
+.aistudio/
+.gmp_cache/
+firebase-applet-config.json
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.py[cod]
+.pytest_cache/
+*.tsbuildinfo

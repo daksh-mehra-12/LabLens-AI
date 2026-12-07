@@ -178,6 +178,20 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface ChatResponse {
+  reply: string;
+  suggested_followups: string[];
+  sources: Array<{
+    source_id: string;
+    name: string;
+    organization: string;
+    url: string;
+    trust_tier: string;
+    description: string;
+  }>;
+  disclaimer: string;
+}
+
 export interface PatientHealthProfile {
   id: string;
   user_id: string;
@@ -265,6 +279,40 @@ export interface HealthAlertRule {
   notes?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DashboardSummary {
+  total_reports: number;
+  total_parameters: number;
+  in_range_count: number;
+  below_range_count: number;
+  above_range_count: number;
+  out_of_range_total: number;
+  pending_verification_count: number;
+  historical_changes: Array<{
+    test_name: string;
+    canonical_code?: string;
+    unit?: string;
+    previous_value: number;
+    previous_date: string;
+    current_value: number;
+    current_date: string;
+    delta: number;
+    percent_change: number;
+    direction: 'increasing' | 'decreasing' | 'stable';
+    current_status: string;
+  }>;
+  recent_reports: Array<{
+    id: string;
+    file_name: string;
+    lab_name?: string;
+    report_date: string;
+    panel_category: string;
+    status: string;
+    parameter_count: number;
+    out_of_range_count: number;
+  }>;
+  health_summary_text: string;
 }
 
 export interface NearbyFacility {
