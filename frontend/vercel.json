@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://lablens-ai-backend-exrh.onrender.com/api/:path*"
+      "destination": "https://lablens-ai-backend-340o.onrender.com/api/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://lablens-ai-backend-exrh.onrender.com/health"
+      "destination": "https://lablens-ai-backend-340o.onrender.com/health"
     },
     {
       "source": "/((?!api/|health$|assets/).*)",
