@@ -4,19 +4,15 @@
 
 ---
 
-## 🐳 Containerized Deployment (Docker Compose)
+## Containerized Deployment (Docker Compose)
 
-LabLens is designed to run seamlessly via Docker Compose in both development and production environments.
-
-### Services Topology
-1. **`lablens-backend`**: FastAPI application running on Uvicorn.
-2. **`lablens-frontend`**: Vite React application served via high-performance Nginx.
-3. **`lablens-db`**: PostgreSQL 16 with secure volume mounts and health checks.
-4. **`lablens-storage`**: Isolated internal volume for encrypted report storage.
+The repository includes Docker Compose services for the FastAPI backend, Vite/Nginx frontend,
+and PostgreSQL. The Docker configuration is a supported local/explicit-deployment option;
+it is not the active production topology used by the public Vercel/Render deployment.
 
 ---
 
-## ⚙️ Environment Configuration
+## Environment Configuration
 
 Create a `.env` file from `.env.example`:
 ```bash
@@ -40,14 +36,19 @@ DATABASE_URL=postgresql://lablens_user:secure_password@lablens-db:5432/lablens_d
 STORAGE_DIR=/var/lablens/uploads
 MAX_UPLOAD_SIZE_BYTES=15728640
 
-# LLM / AI Configuration (Optional, fallback templates used if empty)
-OPENAI_API_KEY=
-LLM_MODEL=gpt-4o-mini
+# AI configuration
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_ENABLED=true
+USE_LOCAL_LLM_FALLBACK=true
+
+# Firebase
+FIREBASE_PROJECT_ID=
 ```
 
 ---
 
-## 🏃 Local Execution Without Docker
+## Local Execution Without Docker
 
 ### Backend:
 ```bash
@@ -65,3 +66,22 @@ npm install
 npm run dev
 ```
 Navigate to `http://localhost:5173`.
+
+## Production topology
+
+| Platform | Purpose |
+|---|---|
+| GitHub | Source code |
+| Vercel | React/Vite frontend |
+| Render | FastAPI backend |
+| Firebase | Authentication and optional cloud report/vitals archive |
+| Google Gemini | Optional AI-assisted explanations |
+
+- Frontend: https://lab-lens-ai.vercel.app/
+- Backend: https://lablens-ai-backend-340o.onrender.com
+- Health: https://lablens-ai-backend-340o.onrender.com/health
+
+The deployed backend currently reports SQLite as its database and local disk storage as non-persistent.
+Render free-tier cold starts can delay the first request. SQLite and uploaded files may be reset or lost
+when the service instance is recreated. For durable production use, configure a managed database and
+object/persistent storage explicitly.

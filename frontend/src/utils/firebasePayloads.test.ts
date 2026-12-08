@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   normalizeAuthEmail,
   sanitizeFirestoreDocId,
@@ -18,7 +19,10 @@ import {
   buildSavedComparisonUpdatePayload,
 } from './firebasePayloads.ts';
 
-const blueprintPath = path.resolve(process.cwd(), 'firebase-blueprint.json');
+const blueprintPath = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../firebase-blueprint.json'
+);
 const blueprint = JSON.parse(fs.readFileSync(blueprintPath, 'utf-8'));
 
 test('normalizeAuthEmail trims whitespace and lowercases email addresses', () => {
